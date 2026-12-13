@@ -120,7 +120,8 @@ export interface GradedPaper {
   answerKeyName: string;
   studentName: string;
   examCode: string;
-  imageDataUrl: string; // Original or annotated image URL/dataUrl
+  imageDataUrl: string; // Annotated image URL/dataUrl
+  originalImageDataUrl?: string; // Clean original photo for side-by-side comparison
   extraction: StudentExtraction;
   grade: GradeResult;
   createdAt: string;

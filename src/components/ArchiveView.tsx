@@ -137,6 +137,8 @@ export default function ArchiveView({
 
         <GradedSheetOverlay
           imageSrc={viewingPaper.imageDataUrl}
+          originalImageSrc={viewingPaper.originalImageDataUrl}
+          showAnnotationsOnGraded={false}
           grade={viewingPaper.grade}
           studentName={viewingPaper.studentName}
           classNameLabel={`Lớp ${viewingPaper.className}`}

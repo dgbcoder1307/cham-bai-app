@@ -122,13 +122,16 @@ export default function HomePage() {
       {/* Header gọn gàng cho điện thoại */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-sm font-black text-white shadow-xs">
-              C
-            </div>
+          <div className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.jpg"
+              alt="B-Checker Logo"
+              className="h-9 w-9 rounded-xl border border-slate-200 object-cover shadow-xs"
+            />
             <div>
               <h1 className="text-sm font-extrabold tracking-tight text-slate-900">
-                Chấm Bài Nhanh
+                B-Checker
               </h1>
               <p className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
                 {cloudActive ? (

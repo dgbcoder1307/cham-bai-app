@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { Columns2, CheckCircle2, Image as ImageIcon } from "lucide-react";
 import {
   BoundingBox,
   GradeResult,
@@ -10,11 +11,15 @@ import { formatScoreVN } from "@/lib/grading";
 
 interface GradedSheetOverlayProps {
   imageSrc: string;
+  originalImageSrc?: string;
+  showAnnotationsOnGraded?: boolean;
   grade: GradeResult;
   studentName: string;
   classNameLabel?: string;
   onSelectQuestion?: (part: 1 | 2 | 3, question: number) => void;
 }
+
+type ViewMode = "side-by-side" | "graded" | "original";
 
 interface RedBoxMark {
   key: string;
@@ -164,107 +169,239 @@ export function extractSheetMarks(grade: GradeResult): {
 
 export default function GradedSheetOverlay({
   imageSrc,
+  originalImageSrc,
+  showAnnotationsOnGraded = true,
   grade,
   studentName,
   classNameLabel,
   onSelectQuestion,
 }: GradedSheetOverlayProps) {
+  const hasOriginal = Boolean(originalImageSrc);
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    hasOriginal ? "side-by-side" : "graded"
+  );
   const { redBoxes, redDots, part3Badges } = extractSheetMarks(grade);
 
-  return (
-    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-lg">
-      {/* Ảnh bài thi */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={imageSrc}
-        alt={`Bài làm của ${studentName}`}
-        className="block h-auto w-full select-none"
-      />
-
-      {/* Tem điểm số nổi bật góc trên trái */}
-      <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col gap-1 rounded-xl border-2 border-red-600 bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-sm">
-        <div className="flex items-baseline gap-1">
-          <span className="text-2xl font-black tracking-tight text-red-600">
-            {formatScoreVN(grade.totalScore)}
-          </span>
-          <span className="text-xs font-bold text-red-500">/ 10</span>
-        </div>
-        <div className="text-[10px] font-semibold text-slate-600">
-          I: {formatScoreVN(grade.part1Score)} • II:{" "}
-          {formatScoreVN(grade.part2Score)} • III:{" "}
-          {formatScoreVN(grade.part3Score)}
-        </div>
-        {classNameLabel && (
-          <div className="max-w-[160px] truncate text-[10px] font-medium text-slate-500">
-            {studentName} • {classNameLabel}
+  const renderAnnotatedLayer = (compact: boolean) => (
+    <>
+      {!compact && (
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col gap-1 rounded-xl border-2 border-red-600 bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-sm">
+          <div className="flex items-baseline gap-1">
+            <span className="text-2xl font-black tracking-tight text-red-600">
+              {formatScoreVN(grade.totalScore)}
+            </span>
+            <span className="text-xs font-bold text-red-500">/ 10</span>
           </div>
-        )}
-      </div>
+          <div className="text-[10px] font-semibold text-slate-600">
+            I: {formatScoreVN(grade.part1Score)} • II:{" "}
+            {formatScoreVN(grade.part2Score)} • III:{" "}
+            {formatScoreVN(grade.part3Score)}
+          </div>
+          {classNameLabel && (
+            <div className="max-w-[160px] truncate text-[10px] font-medium text-slate-500">
+              {studentName} • {classNameLabel}
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Khung đỏ (Phần 1 sai, và Phần 2 khi tô 2 ô / không chọn) */}
-      {redBoxes.map((rb) => {
-        const top = `${Math.max(0, rb.box.ymin / 10)}%`;
-        const left = `${Math.max(0, rb.box.xmin / 10)}%`;
-        const width = `${Math.max(2, (rb.box.xmax - rb.box.xmin) / 10)}%`;
-        const height = `${Math.max(1.5, (rb.box.ymax - rb.box.ymin) / 10)}%`;
+      {showAnnotationsOnGraded && (
+        <>
+          {/* Khung đỏ (Phần 1 sai, và Phần 2 khi tô 2 ô / không chọn) */}
+          {redBoxes.map((rb) => {
+            const top = `${Math.max(0, rb.box.ymin / 10)}%`;
+            const left = `${Math.max(0, rb.box.xmin / 10)}%`;
+            const width = `${Math.max(2, (rb.box.xmax - rb.box.xmin) / 10)}%`;
+            const height = `${Math.max(1.5, (rb.box.ymax - rb.box.ymin) / 10)}%`;
 
-        return (
+            return (
+              <button
+                key={rb.key}
+                type="button"
+                onClick={() => onSelectQuestion?.(rb.part, rb.question)}
+                style={{ top, left, width, height }}
+                title={rb.label}
+                className="absolute rounded border-[1.5px] border-red-600 bg-red-500/15 transition-colors hover:bg-red-500/30"
+              >
+                {rb.labelSide === "right" ? (
+                  <span
+                    className={`absolute left-full top-1/2 z-10 ml-0.5 -translate-y-1/2 whitespace-nowrap rounded bg-red-600/95 font-bold leading-none text-white shadow ${
+                      compact ? "px-0.5 py-[1px] text-[5px]" : "px-1 py-[1px] text-[7px]"
+                    }`}
+                  >
+                    {rb.label}
+                  </span>
+                ) : (
+                  <span
+                    className={`absolute -right-1 z-10 whitespace-nowrap rounded bg-red-600 font-bold leading-none text-white shadow ${
+                      compact ? "-top-2 px-0.5 py-[1px] text-[5px]" : "-top-3 px-1 py-0.5 text-[8px]"
+                    }`}
+                  >
+                    {rb.label}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {/* Chấm đỏ (Phần 2 khi chọn 1 đáp án sai) */}
+          {redDots.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              title={d.title}
+              onClick={() => onSelectQuestion?.(d.part, d.question)}
+              style={{
+                left: `${d.cx / 10}%`,
+                top: `${d.cy / 10}%`,
+                width: `${(d.r * 2) / 10}%`,
+                aspectRatio: "1 / 1",
+                transform: "translate(-50%, -50%)",
+              }}
+              className="absolute box-border rounded-full border border-red-700 bg-red-600/80 shadow-xs transition-transform active:scale-125"
+            />
+          ))}
+
+          {/* Phần 3 giữ nguyên */}
+          {part3Badges.map((badge) => (
+            <button
+              key={badge.key}
+              type="button"
+              onClick={() => onSelectQuestion?.(3, badge.question)}
+              style={{
+                left: `${badge.x / 10}%`,
+                top: `${badge.y / 10}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+              className={`absolute flex items-center gap-0.5 whitespace-nowrap rounded-full bg-emerald-600/95 font-extrabold text-white shadow ring-1 ring-white/80 ${
+                compact ? "px-1 py-[1px] text-[5px]" : "px-1.5 py-0.5 text-[8px]"
+              }`}
+            >
+              <span
+                className={`inline-block rounded-full bg-red-400 ${
+                  compact ? "h-1 w-1" : "h-2 w-2"
+                }`}
+              />
+              ĐA: {badge.correctLabel}
+            </button>
+          ))}
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <div className="space-y-2">
+      {hasOriginal && (
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
           <button
-            key={rb.key}
             type="button"
-            onClick={() => onSelectQuestion?.(rb.part, rb.question)}
-            style={{ top, left, width, height }}
-            title={rb.label}
-            className="absolute rounded border-[1.5px] border-red-600 bg-red-500/15 transition-colors hover:bg-red-500/30"
+            onClick={() => setViewMode("side-by-side")}
+            className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition ${
+              viewMode === "side-by-side"
+                ? "bg-white text-blue-600 shadow-xs"
+                : "text-slate-600"
+            }`}
           >
-            {rb.labelSide === "right" ? (
-              <span className="absolute left-full top-1/2 z-10 ml-0.5 -translate-y-1/2 whitespace-nowrap rounded bg-red-600/95 px-1 py-[1px] text-[7px] font-bold leading-none text-white shadow">
-                {rb.label}
-              </span>
-            ) : (
-              <span className="absolute -right-1 -top-3 z-10 whitespace-nowrap rounded bg-red-600 px-1 py-0.5 text-[8px] font-bold leading-none text-white shadow">
-                {rb.label}
-              </span>
-            )}
+            <Columns2 className="h-3.5 w-3.5" />
+            Song song
           </button>
-        );
-      })}
+          <button
+            type="button"
+            onClick={() => setViewMode("graded")}
+            className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition ${
+              viewMode === "graded"
+                ? "bg-white text-red-600 shadow-xs"
+                : "text-slate-600"
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Đã chấm
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("original")}
+            className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition ${
+              viewMode === "original"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600"
+            }`}
+          >
+            <ImageIcon className="h-3.5 w-3.5" />
+            Bản gốc
+          </button>
+        </div>
+      )}
 
-      {/* Chấm đỏ (Phần 2 khi chọn 1 đáp án sai) */}
-      {redDots.map((d) => (
-        <button
-          key={d.key}
-          type="button"
-          title={d.title}
-          onClick={() => onSelectQuestion?.(d.part, d.question)}
-          style={{
-            left: `${d.cx / 10}%`,
-            top: `${d.cy / 10}%`,
-            width: `${(d.r * 2) / 10}%`,
-            aspectRatio: "1 / 1",
-            transform: "translate(-50%, -50%)",
-          }}
-          className="absolute box-border rounded-full border border-red-700 bg-red-600/80 shadow-xs transition-transform active:scale-125"
-        />
-      ))}
+      {hasOriginal && viewMode === "side-by-side" ? (
+        <div className="grid grid-cols-2 gap-2">
+          {/* Cột trái: Bản gốc */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-sm">
+            <div className="flex items-center justify-between bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-slate-100">
+              <span>Bản gốc</span>
+              <button
+                type="button"
+                onClick={() => setViewMode("original")}
+                className="text-[10px] font-semibold text-blue-300 underline"
+              >
+                Phóng to
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={originalImageSrc}
+              alt={`Ảnh gốc của ${studentName}`}
+              onClick={() => setViewMode("original")}
+              className="block h-auto w-full cursor-pointer select-none"
+            />
+          </div>
 
-      {/* Phần 3 giữ nguyên */}
-      {part3Badges.map((badge) => (
-        <button
-          key={badge.key}
-          type="button"
-          onClick={() => onSelectQuestion?.(3, badge.question)}
-          style={{
-            left: `${badge.x / 10}%`,
-            top: `${badge.y / 10}%`,
-            transform: "translate(-50%, -50%)",
-          }}
-          className="absolute flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-600/95 px-1.5 py-0.5 text-[8px] font-extrabold text-white shadow ring-1 ring-white/80"
-        >
-          <span className="inline-block h-2 w-2 rounded-full bg-red-400" />
-          ĐA: {badge.correctLabel}
-        </button>
-      ))}
+          {/* Cột phải: Bài đã chấm */}
+          <div className="overflow-hidden rounded-2xl border border-red-200 bg-slate-900 shadow-sm">
+            <div className="flex items-center justify-between bg-red-600 px-2.5 py-1.5 text-[11px] font-bold text-white">
+              <span>Đã chấm • {formatScoreVN(grade.totalScore)}đ</span>
+              <button
+                type="button"
+                onClick={() => setViewMode("graded")}
+                className="text-[10px] font-semibold text-red-100 underline"
+              >
+                Phóng to
+              </button>
+            </div>
+            <div className="relative w-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageSrc}
+                alt={`Bài đã chấm của ${studentName}`}
+                className="block h-auto w-full select-none"
+              />
+              {renderAnnotatedLayer(true)}
+            </div>
+          </div>
+        </div>
+      ) : viewMode === "original" && originalImageSrc ? (
+        <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-lg">
+          <div className="pointer-events-none absolute left-2.5 top-2.5 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-xs">
+            Ảnh gốc chưa chấm
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={originalImageSrc}
+            alt={`Ảnh gốc của ${studentName}`}
+            className="block h-auto w-full select-none"
+          />
+        </div>
+      ) : (
+        <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-lg">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imageSrc}
+            alt={`Bài làm của ${studentName}`}
+            className="block h-auto w-full select-none"
+          />
+          {renderAnnotatedLayer(false)}
+        </div>
+      )}
     </div>
   );
 }

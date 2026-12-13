@@ -278,6 +278,7 @@ export default function CameraScanner({
             studentName: ext.studentName || "Chưa rõ tên",
             examCode: ext.examCode || curKey.examCode || "",
             imageDataUrl: annotatedUrl,
+            originalImageDataUrl: next.imageDataUrl,
             extraction: ext,
             grade: curGrade,
             createdAt: now.toISOString(),
@@ -445,6 +446,7 @@ export default function CameraScanner({
         studentName: extraction.studentName || "Chưa rõ tên",
         examCode: extraction.examCode || answerKey.examCode || "",
         imageDataUrl: annotatedUrl,
+        originalImageDataUrl: capturedImage,
         extraction,
         grade,
         createdAt: now.toISOString(),
@@ -581,6 +583,7 @@ export default function CameraScanner({
         {grade && extraction ? (
           <GradedSheetOverlay
             imageSrc={capturedImage}
+            originalImageSrc={capturedImage}
             grade={grade}
             studentName={extraction.studentName}
             classNameLabel={`Lớp ${session.className}`}

@@ -13,14 +13,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Chấm Bài Nhanh - Trắc Nghiệm 3 Phần",
+  title: "B-Checker - Chấm Bài Trắc Nghiệm",
   description:
-    "Ứng dụng chụp và chấm bài kiểm tra trắc nghiệm trên điện thoại, bôi đỏ câu sai, lưu kho đám mây 7 ngày.",
+    "Ứng dụng chụp và chấm bài kiểm tra trắc nghiệm B-Checker trên điện thoại, bôi đỏ câu sai, lưu kho đám mây 7 ngày.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Chấm Bài",
+    title: "B-Checker",
   },
 };
 
