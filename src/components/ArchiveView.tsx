@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Clock,
   Download,
@@ -31,8 +31,14 @@ export default function ArchiveView({
   const [selectedClass, setSelectedClass] = useState<string>("ALL");
   const [selectedDate, setSelectedDate] = useState<string>("ALL");
   const [viewingPaper, setViewingPaper] = useState<GradedPaper | null>(null);
+  const [cloudOn, setCloudOn] = useState(false);
 
-  const cloudOn = isCloudEnabled();
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      setCloudOn(isCloudEnabled());
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const classes = useMemo(
     () => Array.from(new Set(papers.map((p) => p.className))).sort(),

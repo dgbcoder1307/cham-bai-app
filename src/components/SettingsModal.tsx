@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { KeyRound, Cloud, Check, X, ExternalLink } from "lucide-react";
 import { getAppSettings, saveAppSettings } from "@/lib/storage";
 
@@ -15,13 +15,21 @@ export default function SettingsModal({
   onClose,
   onSaved,
 }: SettingsModalProps) {
-  const initial = getAppSettings();
-  const [geminiApiKey, setGeminiApiKey] = useState(initial.geminiApiKey);
-  const [supabaseUrl, setSupabaseUrl] = useState(initial.supabaseUrl);
-  const [supabaseAnonKey, setSupabaseAnonKey] = useState(
-    initial.supabaseAnonKey
-  );
+  const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [supabaseUrl, setSupabaseUrl] = useState("");
+  const [supabaseAnonKey, setSupabaseAnonKey] = useState("");
   const [savedFlag, setSavedFlag] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const id = requestAnimationFrame(() => {
+      const current = getAppSettings();
+      setGeminiApiKey(current.geminiApiKey);
+      setSupabaseUrl(current.supabaseUrl);
+      setSupabaseAnonKey(current.supabaseAnonKey);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

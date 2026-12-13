@@ -30,15 +30,18 @@ export default function SessionModal({
     initialSession?.answerKeyId || answerKeys[0]?.id || ""
   );
 
+  const [recentSessions, setRecentSessions] = useState<GradingSession[]>([]);
+
   useEffect(() => {
-    if (date) return;
     const id = requestAnimationFrame(() => {
-      setDate(new Date().toISOString().slice(0, 10));
+      setRecentSessions(getRecentSessions());
+      if (!date) {
+        setDate(new Date().toISOString().slice(0, 10));
+      }
     });
     return () => cancelAnimationFrame(id);
-  }, [date]);
+  }, [date, isOpen]);
 
-  const recentSessions = getRecentSessions();
   const uniqueRecentClasses = Array.from(
     new Set(recentSessions.map((s) => s.className))
   ).slice(0, 5);
