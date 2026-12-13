@@ -29,6 +29,13 @@ export interface BoundingBox {
   xmax: number;
 }
 
+export interface BubbleDot {
+  // Normalized 0..1000 (cx, r theo chiều rộng ảnh; cy theo chiều cao ảnh)
+  cx: number;
+  cy: number;
+  r: number;
+}
+
 export interface StudentExtraction {
   studentName: string;
   examCode: string;
@@ -43,6 +50,7 @@ export interface StudentExtraction {
     d: Part2StudentAnswer;
     box?: BoundingBox;
     subBoxes?: Partial<Record<Part2SubKey, BoundingBox>>;
+    subDots?: Partial<Record<Part2SubKey, BubbleDot>>;
   }[];
   part3: {
     answer: string;
@@ -65,6 +73,7 @@ export interface GradedPart2SubItem {
   correct: Part2Choice | null;
   isCorrect: boolean;
   box?: BoundingBox;
+  dot?: BubbleDot;
 }
 
 export interface GradedPart2Item {

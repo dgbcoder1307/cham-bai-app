@@ -90,6 +90,7 @@ export function gradeStudentExam(
         correct,
         isCorrect,
         box: studentQ?.subBoxes?.[sub],
+        dot: studentQ?.subDots?.[sub],
       };
     });
 

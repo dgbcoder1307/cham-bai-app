@@ -360,7 +360,7 @@ export default function CameraScanner({
     if (!ctx) return;
     ctx.drawImage(video, 0, 0);
     const raw = canvas.toDataURL("image/jpeg", 0.85);
-    const compressed = await compressImageDataUrl(raw, 1024, 0.78);
+    const compressed = await compressImageDataUrl(raw, 1200, 0.82);
 
     if (scanMode === "batch") {
       // Phản hồi rung nhẹ trên điện thoại khi chụp liên tiếp
@@ -384,7 +384,7 @@ export default function CameraScanner({
       }
       for (const file of files) {
         try {
-          const compressed = await compressImageFile(file, 1024, 0.78);
+          const compressed = await compressImageFile(file, 1200, 0.82);
           enqueueBatchImage(compressed);
         } catch {
           // Bỏ qua file lỗi
@@ -396,7 +396,7 @@ export default function CameraScanner({
     try {
       setErrorMsg(null);
       setAnalyzing(true);
-      const compressed = await compressImageFile(files[0], 1024, 0.78);
+      const compressed = await compressImageFile(files[0], 1200, 0.82);
       await analyzeImageDataUrl(compressed);
     } catch {
       setAnalyzing(false);

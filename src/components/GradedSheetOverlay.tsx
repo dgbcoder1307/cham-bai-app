@@ -78,54 +78,71 @@ export function extractSheetMarks(grade: GradeResult): {
 
   // Phần 2: Chỉ chấm đỏ câu/ý sai; nếu chọn 2 đáp án hoặc bỏ trống thì khoanh ô đỏ + chú thích sang bên cạnh
   for (const q of grade.part2) {
-    if (!q.box) continue;
-    const w = q.box.xmax - q.box.xmin;
-    const h = q.box.ymax - q.box.ymin;
-    if (w <= 0 || h <= 0) continue;
-
-    const rowH = h / 4;
-    const r = Math.max(5, Math.min(rowH * 0.36, (w / 2) * 0.19));
+    const qBox = q.box;
+    const w = qBox ? qBox.xmax - qBox.xmin : 0;
+    const h = qBox ? qBox.ymax - qBox.ymin : 0;
+    const rowH = h > 0 ? h / 4 : 0;
+    const fallbackR =
+      w > 0 && rowH > 0
+        ? Math.max(3.2, Math.min(4.6, rowH * 0.27, (w / 2) * 0.13))
+        : 4.2;
 
     q.items.forEach((sub, rowIdx) => {
       if (sub.isCorrect) return;
 
-      const rowYmin = q.box!.ymin + rowIdx * rowH;
-      const rowYmax = rowYmin + rowH;
-      const cy = (rowYmin + rowYmax) / 2;
+      const subRowBox: BoundingBox | undefined =
+        sub.box ||
+        (qBox && rowH > 0
+          ? {
+              ymin: qBox.ymin + rowIdx * rowH,
+              xmin: qBox.xmin,
+              ymax: qBox.ymin + (rowIdx + 1) * rowH,
+              xmax: qBox.xmax,
+            }
+          : undefined);
+
       const correctText =
         sub.correct === "D" ? "Đ" : sub.correct === "S" ? "S" : "?";
 
       if (sub.student === "MULTI" || !sub.student) {
+        if (!subRowBox) return;
         // Chọn 2 đáp án hoặc không chọn -> khoanh ô đỏ quanh hàng ý đó + chú thích sang bên cạnh
         redBoxes.push({
           key: `p2-${q.question}-${sub.sub}-box`,
           part: 2,
           question: q.question,
-          box: {
-            ymin: rowYmin,
-            xmin: q.box!.xmin,
-            ymax: rowYmax,
-            xmax: q.box!.xmax,
-          },
+          box: subRowBox,
           label:
             sub.student === "MULTI"
-              ? `${sub.sub}) 2 ô • ĐA: ${correctText}`
-              : `${sub.sub}) Trống • ĐA: ${correctText}`,
+              ? `2 ô: ${correctText}`
+              : `Trống: ${correctText}`,
           labelSide: "right",
         });
       } else if (sub.student in PART2_INDEX) {
-        // Chọn 1 đáp án sai -> chỉ chấm đỏ trực tiếp vào ô sai
-        const colIdx = PART2_INDEX[sub.student as Part2Choice];
-        const cx = q.box!.xmin + ((colIdx + 0.5) / 2) * w;
-        redDots.push({
-          key: `p2-${q.question}-${sub.sub}-dot`,
-          part: 2,
-          question: q.question,
-          cx,
-          cy,
-          r,
-          title: `II.${q.question}${sub.sub}: Chọn sai (ĐA: ${correctText})`,
-        });
+        // Chọn 1 đáp án sai -> chỉ chấm đỏ trực tiếp đúng tâm ô sai với kích thước vừa khít ô tròn
+        if (sub.dot) {
+          redDots.push({
+            key: `p2-${q.question}-${sub.sub}-dot`,
+            part: 2,
+            question: q.question,
+            cx: sub.dot.cx,
+            cy: sub.dot.cy,
+            r: sub.dot.r,
+            title: `II.${q.question}${sub.sub}: Chọn sai (ĐA: ${correctText})`,
+          });
+        } else if (subRowBox) {
+          const colIdx = PART2_INDEX[sub.student as Part2Choice];
+          const sw = subRowBox.xmax - subRowBox.xmin;
+          redDots.push({
+            key: `p2-${q.question}-${sub.sub}-dot`,
+            part: 2,
+            question: q.question,
+            cx: subRowBox.xmin + ((colIdx + 0.5) / 2) * sw,
+            cy: (subRowBox.ymin + subRowBox.ymax) / 2,
+            r: fallbackR,
+            title: `II.${q.question}${sub.sub}: Chọn sai (ĐA: ${correctText})`,
+          });
+        }
       }
     });
   }
@@ -198,14 +215,14 @@ export default function GradedSheetOverlay({
             onClick={() => onSelectQuestion?.(rb.part, rb.question)}
             style={{ top, left, width, height }}
             title={rb.label}
-            className="absolute rounded border-2 border-red-600 bg-red-500/20 transition-colors hover:bg-red-500/35"
+            className="absolute rounded border-[1.5px] border-red-600 bg-red-500/15 transition-colors hover:bg-red-500/30"
           >
             {rb.labelSide === "right" ? (
-              <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 whitespace-nowrap rounded bg-red-600 px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow">
+              <span className="absolute left-full top-1/2 z-10 ml-0.5 -translate-y-1/2 whitespace-nowrap rounded bg-red-600/95 px-1 py-[1px] text-[7px] font-bold leading-none text-white shadow">
                 {rb.label}
               </span>
             ) : (
-              <span className="absolute -right-1 -top-3.5 whitespace-nowrap rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold leading-none text-white shadow">
+              <span className="absolute -right-1 -top-3 z-10 whitespace-nowrap rounded bg-red-600 px-1 py-0.5 text-[8px] font-bold leading-none text-white shadow">
                 {rb.label}
               </span>
             )}
@@ -227,7 +244,7 @@ export default function GradedSheetOverlay({
             aspectRatio: "1 / 1",
             transform: "translate(-50%, -50%)",
           }}
-          className="absolute rounded-full bg-red-500/70 ring-2 ring-red-600 transition-transform active:scale-125"
+          className="absolute box-border rounded-full border border-red-700 bg-red-600/80 shadow-xs transition-transform active:scale-125"
         />
       ))}
 
@@ -242,7 +259,7 @@ export default function GradedSheetOverlay({
             top: `${badge.y / 10}%`,
             transform: "translate(-50%, -50%)",
           }}
-          className="absolute flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-600/95 px-2 py-0.5 text-[10px] font-extrabold text-white shadow ring-1 ring-white/80"
+          className="absolute flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-600/95 px-1.5 py-0.5 text-[8px] font-extrabold text-white shadow ring-1 ring-white/80"
         >
           <span className="inline-block h-2 w-2 rounded-full bg-red-400" />
           ĐA: {badge.correctLabel}
@@ -278,9 +295,8 @@ export async function renderAnnotatedImageDataUrl(
       ctx.drawImage(img, 0, 0);
 
       const { redBoxes, redDots, part3Badges } = extractSheetMarks(grade);
-      const lineW = Math.max(2, Math.round(img.width * 0.0032));
-      const fontSize = Math.max(12, Math.round(img.width * 0.015));
-      ctx.font = `bold ${fontSize}px sans-serif`;
+      const lineW = Math.max(1.5, Math.round(img.width * 0.0024));
+      const boxFontSize = Math.max(10, Math.round(img.width * 0.013));
 
       // Vẽ khung đỏ + chú thích (Phần 1 sai, Phần 2 tô 2 ô/trống)
       for (const rb of redBoxes) {
@@ -295,25 +311,27 @@ export async function renderAnnotatedImageDataUrl(
         ctx.lineWidth = lineW;
         ctx.strokeRect(x, y, w, hPx);
 
-        const textW = ctx.measureText(rb.label).width + 10;
-        const boxH = fontSize + 5;
+        ctx.font = `bold ${boxFontSize}px sans-serif`;
+        const textW = ctx.measureText(rb.label).width + 8;
+        const boxH = boxFontSize + 5;
         if (rb.labelSide === "right") {
-          const lx = x + w + 6;
+          const lx = x + w + 5;
           const ly = y + hPx / 2 - boxH / 2;
           ctx.fillStyle = "#dc2626";
           ctx.fillRect(lx, ly, textW, boxH);
           ctx.fillStyle = "#ffffff";
-          ctx.fillText(rb.label, lx + 5, ly + fontSize);
+          ctx.fillText(rb.label, lx + 4, ly + boxFontSize);
         } else {
           const ly = Math.max(boxH, y - 2);
           ctx.fillStyle = "#dc2626";
           ctx.fillRect(x, ly - boxH, textW, boxH);
           ctx.fillStyle = "#ffffff";
-          ctx.fillText(rb.label, x + 5, ly - 4);
+          ctx.fillText(rb.label, x + 4, ly - 4);
         }
       }
 
       // Vẽ chấm đỏ (Phần 2 chọn 1 ô sai)
+      const dotStroke = Math.max(1.2, Math.round(img.width * 0.0016));
       for (const d of redDots) {
         const cx = (d.cx / 1000) * img.width;
         const cy = (d.cy / 1000) * img.height;
@@ -321,10 +339,10 @@ export async function renderAnnotatedImageDataUrl(
 
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(239, 68, 68, 0.65)";
+        ctx.fillStyle = "rgba(220, 38, 38, 0.76)";
         ctx.fill();
-        ctx.lineWidth = lineW;
-        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = dotStroke;
+        ctx.strokeStyle = "#b91c1c";
         ctx.stroke();
       }
 

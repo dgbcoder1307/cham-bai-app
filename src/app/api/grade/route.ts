@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BoundingBox, StudentExtraction } from "@/types/exam";
+import { runOmrOnJpeg } from "@/lib/omr";
 
 const COMPACT_SYSTEM_PROMPT = `Đọc phiếu trả lời trắc nghiệm THPT 2025 trong ảnh. Trả JSON đúng schema:
 - n: Họ tên thí sinh (mục 4, ghi "Chưa rõ tên" nếu trống)
@@ -65,6 +66,73 @@ function toBox(arr?: number[]): BoundingBox | undefined {
   return { ymin: arr[0], xmin: arr[1], ymax: arr[2], xmax: arr[3] };
 }
 
+async function readStudentNameFromCrop(
+  apiKey: string,
+  cropBase64: string
+): Promise<string> {
+  const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite-preview"];
+
+  for (const model of models) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(5000),
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: "Đọc chính xác họ và tên viết tay của học sinh sau dòng '4. Họ và tên thí sinh:' (tiếng Việt có dấu). Chỉ trả về đúng họ và tên, không giải thích. Nếu để trống hoàn toàn thì trả về: Chưa rõ tên",
+                },
+                {
+                  inlineData: {
+                    mimeType: "image/jpeg",
+                    data: cropBase64,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0,
+          },
+        }),
+      });
+
+      if (!res.ok) continue;
+
+      const json = await res.json();
+      const parts = (json?.candidates?.[0]?.content?.parts || []) as Array<{
+        thought?: boolean;
+        text?: string;
+      }>;
+      const raw = parts
+        .filter((p) => !p.thought && typeof p.text === "string")
+        .map((p) => p.text)
+        .join("")
+        .trim();
+
+      if (raw) {
+        const cleaned = raw
+          .replace(/^["'`]+|["'`]+$/g, "")
+          .replace(/^4\.\s*Họ và tên thí sinh:\s*/i, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (cleaned) return cleaned;
+      }
+    } catch {
+      // Thử model tiếp theo hoặc trả về fallback "Chưa rõ tên"
+    }
+  }
+
+  return "Chưa rõ tên";
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -83,6 +151,29 @@ export async function POST(req: NextRequest) {
     const apiKey =
       req.headers.get("x-gemini-key")?.trim() || process.env.GEMINI_API_KEY;
 
+    const cleanBase64 = imageBase64.replace(/^data:image\/[\w+.-]+;base64,/, "");
+
+    // 1) Thuật toán OMR Homography chuẩn xác & siêu tốc (~150ms)
+    try {
+      const imgBuffer = Buffer.from(cleanBase64, "base64");
+      const omrResult = runOmrOnJpeg(imgBuffer);
+      if (omrResult) {
+        if (apiKey) {
+          omrResult.extraction.studentName = await readStudentNameFromCrop(
+            apiKey,
+            omrResult.nameCropBase64
+          );
+        }
+        return NextResponse.json({
+          extraction: omrResult.extraction,
+          method: "omr",
+        });
+      }
+    } catch (omrErr) {
+      console.warn("OMR fallback to Gemini:", omrErr);
+    }
+
+    // 2) Fallback sang Gemini Vision toàn phiếu nếu ảnh bị cắt mất 4 góc định vị
     if (!apiKey) {
       return NextResponse.json(
         {
@@ -93,8 +184,6 @@ export async function POST(req: NextRequest) {
         { status: 401 }
       );
     }
-
-    const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
 
     const callGeminiModel = async (
       model: string,
@@ -131,19 +220,29 @@ export async function POST(req: NextRequest) {
       });
     };
 
-    let response = await callGeminiModel("gemini-3-flash-preview", true);
-    if (response.status === 404 || response.status === 400) {
-      response = await callGeminiModel("gemini-3.5-flash-lite", false);
+    const fallbackModels: Array<[string, boolean]> = [
+      ["gemini-3.5-flash-lite", false],
+      ["gemini-3.1-flash-lite-preview", false],
+      ["gemini-3-flash-preview", true],
+    ];
+
+    let response: Response | null = null;
+    for (const [model, useBudget] of fallbackModels) {
+      const res = await callGeminiModel(model, useBudget);
+      response = res;
+      if (res.ok) break;
+      if (res.status !== 404 && res.status !== 400 && res.status !== 429) break;
     }
 
-    if (!response.ok) {
-      const errText = await response.text();
+    if (!response || !response.ok) {
+      const errText = response ? await response.text() : "No response";
+      const status = response?.status || 500;
       return NextResponse.json(
         {
           error: "GEMINI_ERROR",
-          message: `Lỗi từ Gemini API (${response.status}): ${errText.slice(0, 300)}`,
+          message: `Lỗi từ Gemini API (${status}): ${errText.slice(0, 300)}`,
         },
-        { status: response.status }
+        { status }
       );
     }
 
@@ -178,7 +277,7 @@ export async function POST(req: NextRequest) {
       const letters = Array.from(new Set(up.match(/[ABCD]/g) || []));
       if (letters.length === 0) return null;
       if (letters.length === 1) return letters[0];
-      return letters.join(","); // Tô >= 2 đáp án (VD: "A,C") -> tính sai
+      return letters.join(",");
     };
 
     const normalizeP2 = (
@@ -228,7 +327,7 @@ export async function POST(req: NextRequest) {
       }),
     };
 
-    return NextResponse.json({ extraction });
+    return NextResponse.json({ extraction, method: "gemini" });
   } catch (err) {
     console.error("Grade API error:", err);
     return NextResponse.json(
