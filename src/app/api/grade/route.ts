@@ -6,7 +6,7 @@ const COMPACT_SYSTEM_PROMPT = `Đọc phiếu trả lời trắc nghiệm THPT 2
 - c: Mã đề 3 chữ số (mục 8)
 - p1: Mảng 18 phần tử cho Câu 1-18 Phần I (Cột 1 câu 1-10, Cột 2 câu 11-18): { a: "A"|"B"|"C"|"D"|null, b: [ymin, xmin, ymax, xmax] } (tọa độ 0-1000 bao hàng câu đó).
 - p2: Mảng 4 phần tử cho Câu 1-4 Phần II: { a, b, c, d: "D"|"S"|null, box: [ymin, xmin, ymax, xmax] } ("D" = Đúng, "S" = Sai).
-- p3: Mảng 6 phần tử cho Câu 1-6 Phần III: { a: chuỗi đáp án, b: [ymin, xmin, ymax, xmax] }. Kiểm tra đủ 4 cột con từ trái qua phải (gồm "-", ",", "0"-"9"), không bỏ sót chữ số đầu; trống hết thì "".`;
+- p3: Mảng 6 phần tử cho Câu 1-6 Phần III: { a: chuỗi đáp án, b: [ymin, xmin, ymax, xmax] }. Lưu ý bố cục 4 cột con của mỗi câu: hàng "-" chỉ có ở cột 1, hàng "," chỉ có ở cột 2 và cột 3, hàng "0"-"9" có đủ 4 cột. Đọc kỹ từng cột con từ trái qua phải, giữ nguyên dấu "-" và dấu ",", trống hết thì "".`;
 
 const COMPACT_SCHEMA = {
   type: "OBJECT",

@@ -15,6 +15,10 @@ import {
   RefreshCw,
   Video,
   Smartphone,
+  Zap,
+  Layers,
+  ChevronRight,
+  Clock,
 } from "lucide-react";
 import {
   AnswerKey,
@@ -45,6 +49,19 @@ interface CameraScannerProps {
   onOpenSettings: () => void;
 }
 
+type ScanMode = "single" | "batch";
+
+interface BatchQueueItem {
+  id: string;
+  imageDataUrl: string;
+  status: "queued" | "processing" | "done" | "error";
+  errorMsg?: string;
+  paper?: GradedPaper;
+  elapsedMs?: number;
+}
+
+const MAX_CONCURRENT_BATCH = 3;
+
 export default function CameraScanner({
   session,
   answerKey,
@@ -54,27 +71,42 @@ export default function CameraScanner({
 }: CameraScannerProps) {
   const nativeCamInputId = useId();
   const galleryInputId = useId();
+  const batchGalleryInputId = useId();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  const [scanMode, setScanMode] = useState<ScanMode>("batch");
   const [cameraMode, setCameraMode] = useState<
     "checking" | "live" | "native-fallback"
   >("checking");
   const [cameraStatusText, setCameraStatusText] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
 
+  // Single-mode states
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [missingKeyError, setMissingKeyError] = useState(false);
-
   const [extraction, setExtraction] = useState<StudentExtraction | null>(null);
   const [grade, setGrade] = useState<GradeResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [editingSection, setEditingSection] = useState<1 | 2 | 3 | null>(null);
+  const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
+  const [editingPaperId, setEditingPaperId] = useState<string | null>(null);
+
+  // Batch-mode queue states
+  const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
+  const activeWorkersRef = useRef(0);
+  const queueRef = useRef<BatchQueueItem[]>([]);
+
+  // Ref giữ answerKey/session mới nhất cho worker chạy ngầm
+  const latestRef = useRef({ session, answerKey, onPaperSaved });
+  useEffect(() => {
+    latestRef.current = { session, answerKey, onPaperSaved };
+  }, [session, answerKey, onPaperSaved]);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -90,12 +122,11 @@ export default function CameraScanner({
   const startLiveCamera = useCallback(async () => {
     if (typeof window === "undefined") return;
 
-    // Trên trình duyệt điện thoại, camera live WebRTC chỉ hoạt động ở HTTPS hoặc localhost
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraMode("native-fallback");
       setCameraStatusText(
         !window.isSecureContext
-          ? "Đang mở qua HTTP nên trình duyệt chặn xem trước camera trực tiếp. Hãy bấm nút chụp bên dưới để mở máy ảnh điện thoại!"
+          ? "Đang mở qua HTTP nên trình duyệt chặn xem trước trực tiếp. Bấm nút chụp bên dưới để mở máy ảnh điện thoại!"
           : "Trình duyệt không hỗ trợ xem trước trực tiếp. Hãy bấm nút chụp bên dưới để mở máy ảnh."
       );
       return;
@@ -133,7 +164,6 @@ export default function CameraScanner({
             .play()
             .then(markReadyIfHasFrame)
             .catch(() => {
-              // Một số máy iOS chặn autoplay; fallback sang nút camera gốc
               setCameraMode("native-fallback");
               setCameraStatusText(
                 "Trình duyệt chưa phát được camera trực tiếp. Hãy dùng nút Mở Camera Điện Thoại bên dưới."
@@ -146,7 +176,7 @@ export default function CameraScanner({
       stopCamera();
       setCameraMode("native-fallback");
       setCameraStatusText(
-        "Chưa có quyền Camera trực tiếp hoặc thiết bị không hỗ trợ. Hãy bấm nút bên dưới để chụp bằng máy ảnh gốc của điện thoại."
+        "Chưa có quyền Camera trực tiếp hoặc thiết bị không hỗ trợ. Bấm nút bên dưới để chụp bằng máy ảnh gốc của điện thoại."
       );
     }
   }, [stopCamera]);
@@ -174,43 +204,142 @@ export default function CameraScanner({
     };
   }, [capturedImage, startLiveCamera, stopCamera]);
 
+  // --- Gọi API chấm 1 ảnh ---
+  const callGradeEndpoint = async (compressedDataUrl: string) => {
+    const settings = getAppSettings();
+    const res = await fetch("/api/grade", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(settings.geminiApiKey
+          ? { "x-gemini-key": settings.geminiApiKey }
+          : {}),
+      },
+      body: JSON.stringify({
+        imageBase64: compressedDataUrl,
+        mimeType: "image/jpeg",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const err = new Error(data.message || data.error || "Không thể chấm bài.") as Error & {
+        code?: string;
+      };
+      err.code = data.error;
+      throw err;
+    }
+    return data.extraction as StudentExtraction;
+  };
+
+  // --- Hàng đợi chấm ngầm đa luồng (MAX_CONCURRENT_BATCH = 3) ---
+  const updateQueueItem = useCallback(
+    (id: string, patch: Partial<BatchQueueItem>) => {
+      queueRef.current = queueRef.current.map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      );
+      setBatchQueue([...queueRef.current]);
+    },
+    []
+  );
+
+  const pumpBatchQueue = useCallback(() => {
+    while (activeWorkersRef.current < MAX_CONCURRENT_BATCH) {
+      const next = queueRef.current.find((item) => item.status === "queued");
+      if (!next) break;
+
+      activeWorkersRef.current += 1;
+      updateQueueItem(next.id, { status: "processing", errorMsg: undefined });
+
+      (async () => {
+        const t0 = Date.now();
+        try {
+          const ext = await callGradeEndpoint(next.imageDataUrl);
+          const {
+            session: curSession,
+            answerKey: curKey,
+            onPaperSaved: saveFn,
+          } = latestRef.current;
+
+          const curGrade = gradeStudentExam(ext, curKey);
+          const annotatedUrl = await renderAnnotatedImageDataUrl(
+            next.imageDataUrl,
+            curGrade,
+            ext.studentName
+          );
+          const now = new Date();
+          const expires = new Date(now.getTime() + SEVEN_DAYS_MS);
+          const paper: GradedPaper = {
+            id: safeId("paper"),
+            sessionId: curSession.id,
+            className: curSession.className,
+            date: curSession.date,
+            answerKeyId: curKey.id,
+            answerKeyName: curKey.name,
+            studentName: ext.studentName || "Chưa rõ tên",
+            examCode: ext.examCode || curKey.examCode || "",
+            imageDataUrl: annotatedUrl,
+            extraction: ext,
+            grade: curGrade,
+            createdAt: now.toISOString(),
+            expiresAt: expires.toISOString(),
+          };
+
+          await saveFn(paper);
+          updateQueueItem(next.id, {
+            status: "done",
+            paper,
+            elapsedMs: Date.now() - t0,
+          });
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : "Lỗi khi chấm bài";
+          updateQueueItem(next.id, {
+            status: "error",
+            errorMsg: message,
+          });
+        } finally {
+          activeWorkersRef.current -= 1;
+          pumpBatchQueue();
+        }
+      })();
+    }
+  }, [updateQueueItem]);
+
+  const enqueueBatchImage = useCallback(
+    (compressedDataUrl: string) => {
+      const item: BatchQueueItem = {
+        id: safeId("q"),
+        imageDataUrl: compressedDataUrl,
+        status: "queued",
+      };
+      queueRef.current = [item, ...queueRef.current].slice(0, 50);
+      setBatchQueue([...queueRef.current]);
+      pumpBatchQueue();
+    },
+    [pumpBatchQueue]
+  );
+
+  // --- Luồng chấm từng tờ ---
   const analyzeImageDataUrl = async (compressedDataUrl: string) => {
     setErrorMsg(null);
     setMissingKeyError(false);
     setAnalyzing(true);
+    setLastElapsedMs(null);
     stopCamera();
     setCapturedImage(compressedDataUrl);
 
+    const t0 = Date.now();
     try {
-      const settings = getAppSettings();
-      const res = await fetch("/api/grade", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(settings.geminiApiKey
-            ? { "x-gemini-key": settings.geminiApiKey }
-            : {}),
-        },
-        body: JSON.stringify({
-          imageBase64: compressedDataUrl,
-          mimeType: "image/jpeg",
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        if (data.error === "MISSING_API_KEY") {
-          setMissingKeyError(true);
-        }
-        setErrorMsg(data.message || data.error || "Không thể chấm bài.");
-        return;
-      }
-
-      const ext = data.extraction as StudentExtraction;
+      const ext = await callGradeEndpoint(compressedDataUrl);
       setExtraction(ext);
       setGrade(gradeStudentExam(ext, answerKey));
-    } catch {
-      setErrorMsg("Lỗi kết nối khi phân tích ảnh. Vui lòng thử lại.");
+      setLastElapsedMs(Date.now() - t0);
+    } catch (err) {
+      const e = err as Error & { code?: string };
+      if (e.code === "MISSING_API_KEY") {
+        setMissingKeyError(true);
+      }
+      setErrorMsg(e.message || "Lỗi kết nối khi phân tích ảnh.");
     } finally {
       setAnalyzing(false);
     }
@@ -220,7 +349,7 @@ export default function CameraScanner({
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) {
       setCameraStatusText(
-        "Camera trực tiếp chưa sẵn sàng khung hình. Hãy dùng nút 'Máy ảnh gốc' bên cạnh."
+        "Camera trực tiếp chưa sẵn sàng khung hình. Hãy dùng nút 'Cam gốc' bên cạnh."
       );
       return;
     }
@@ -232,18 +361,42 @@ export default function CameraScanner({
     ctx.drawImage(video, 0, 0);
     const raw = canvas.toDataURL("image/jpeg", 0.85);
     const compressed = await compressImageDataUrl(raw, 1024, 0.78);
-    analyzeImageDataUrl(compressed);
+
+    if (scanMode === "batch") {
+      // Phản hồi rung nhẹ trên điện thoại khi chụp liên tiếp
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        navigator.vibrate(35);
+      }
+      enqueueBatchImage(compressed);
+    } else {
+      analyzeImageDataUrl(compressed);
+    }
   };
 
   const handleFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
+
+    if (scanMode === "batch" || files.length > 1) {
+      if (files.length > 1 && scanMode !== "batch") {
+        setScanMode("batch");
+      }
+      for (const file of files) {
+        try {
+          const compressed = await compressImageFile(file, 1024, 0.78);
+          enqueueBatchImage(compressed);
+        } catch {
+          // Bỏ qua file lỗi
+        }
+      }
+      return;
+    }
 
     try {
       setErrorMsg(null);
       setAnalyzing(true);
-      const compressed = await compressImageFile(file, 1024, 0.78);
+      const compressed = await compressImageFile(files[0], 1024, 0.78);
       await analyzeImageDataUrl(compressed);
     } catch {
       setAnalyzing(false);
@@ -261,6 +414,8 @@ export default function CameraScanner({
     setMissingKeyError(false);
     setShowDetails(false);
     setEditingSection(null);
+    setLastElapsedMs(null);
+    setEditingPaperId(null);
   };
 
   const updateExtraction = (nextExt: StudentExtraction) => {
@@ -281,7 +436,7 @@ export default function CameraScanner({
       const now = new Date();
       const expires = new Date(now.getTime() + SEVEN_DAYS_MS);
       const paper: GradedPaper = {
-        id: safeId("paper"),
+        id: editingPaperId || safeId("paper"),
         sessionId: session.id,
         className: session.className,
         date: session.date,
@@ -309,7 +464,12 @@ export default function CameraScanner({
     }
   };
 
-  // --- Màn hình kết quả sau khi chụp ---
+  const pendingCount = batchQueue.filter(
+    (q) => q.status === "queued" || q.status === "processing"
+  ).length;
+  const doneCount = batchQueue.filter((q) => q.status === "done").length;
+
+  // --- Màn hình xem / sửa chi tiết 1 bài (Single mode hoặc mở từ Batch queue) ---
   if (capturedImage) {
     return (
       <div className="space-y-3 pb-28">
@@ -335,6 +495,9 @@ export default function CameraScanner({
                 <p className="mt-0.5 px-2 text-xs text-slate-500">
                   Lớp {session.className} • Mã đề{" "}
                   {extraction.examCode || answerKey.examCode || "--"}
+                  {lastElapsedMs
+                    ? ` • ${(lastElapsedMs / 1000).toFixed(1)}s`
+                    : ""}
                 </p>
               </div>
               <div className="shrink-0 rounded-2xl bg-red-50 px-3.5 py-2 text-center ring-1 ring-red-200">
@@ -378,7 +541,7 @@ export default function CameraScanner({
                 Đang đọc phiếu & chấm điểm...
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Hệ thống đang quét 18 câu P.I, 4 câu Đúng/Sai và 6 câu trả lời ngắn
+                Thường mất ~3–4 giây. Mẹo: Bật chế độ &ldquo;Liên tiếp&rdquo; để không phải chờ!
               </p>
             </div>
           </div>
@@ -718,6 +881,14 @@ export default function CameraScanner({
         onChange={handleFilePicked}
         className="sr-only"
       />
+      <input
+        id={batchGalleryInputId}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={handleFilePicked}
+        className="sr-only"
+      />
 
       {/* Thông tin buổi chấm hiện tại */}
       <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
@@ -744,6 +915,34 @@ export default function CameraScanner({
         </button>
       </div>
 
+      {/* Bộ chuyển chế độ: Liên tiếp (Chấm ngầm 0s chờ) vs Từng tờ */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1">
+        <button
+          type="button"
+          onClick={() => setScanMode("batch")}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+            scanMode === "batch"
+              ? "bg-white text-blue-600 shadow-xs"
+              : "text-slate-600"
+          }`}
+        >
+          <Zap className="h-3.5 w-3.5" />
+          Liên tiếp (Chấm ngầm)
+        </button>
+        <button
+          type="button"
+          onClick={() => setScanMode("single")}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+            scanMode === "single"
+              ? "bg-white text-blue-600 shadow-xs"
+              : "text-slate-600"
+          }`}
+        >
+          <Layers className="h-3.5 w-3.5" />
+          Từng tờ (Xem ngay)
+        </button>
+      </div>
+
       {/* Khung Camera: Live khi có HTTPS/localhost, hoặc giao diện mở Camera gốc trên HTTP */}
       {cameraMode === "live" ? (
         <div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl bg-slate-950 shadow-xl">
@@ -754,6 +953,26 @@ export default function CameraScanner({
             autoPlay
             className="h-full w-full object-cover"
           />
+
+          {/* Huy hiệu trạng thái chấm ngầm ngay trên khung ngắm */}
+          {scanMode === "batch" && (pendingCount > 0 || doneCount > 0) && (
+            <div className="pointer-events-none absolute left-3 right-3 top-3 flex items-center justify-between rounded-xl bg-black/70 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
+              <span className="flex items-center gap-1.5">
+                {pendingCount > 0 ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
+                    Đang chấm ngầm: {pendingCount}
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                    Sẵn sàng
+                  </>
+                )}
+              </span>
+              <span className="text-emerald-400">Đã lưu: {doneCount} bài</span>
+            </div>
+          )}
 
           {!videoReady && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/80 text-white">
@@ -772,7 +991,9 @@ export default function CameraScanner({
               <div className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-br-xl border-b-4 border-r-4 border-emerald-400" />
               <div className="absolute bottom-3 left-0 right-0 text-center">
                 <span className="rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
-                  Căn thẳng 4 góc đen của phiếu vào khung
+                  {scanMode === "batch"
+                    ? "Bấm chụp liên tiếp — Không cần chờ!"
+                    : "Căn thẳng 4 góc đen của phiếu vào khung"}
                 </span>
               </div>
             </div>
@@ -800,11 +1021,13 @@ export default function CameraScanner({
           </label>
 
           <label
-            htmlFor={galleryInputId}
+            htmlFor={scanMode === "batch" ? batchGalleryInputId : galleryInputId}
             className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 py-3 text-sm font-bold text-slate-700 active:scale-[0.98]"
           >
             <Upload className="h-4 w-4 text-blue-600" />
-            Chọn ảnh từ Thư viện
+            {scanMode === "batch"
+              ? "Chọn nhiều ảnh từ Thư viện (Chấm hàng loạt)"
+              : "Chọn ảnh từ Thư viện"}
           </label>
 
           <button
@@ -818,15 +1041,17 @@ export default function CameraScanner({
         </div>
       )}
 
-      {/* Thanh nút bấm nhanh bên dưới chỉ hiện ở chế độ camera live */}
+      {/* Thanh nút bấm nhanh bên dưới ở chế độ camera live */}
       {cameraMode === "live" && (
         <div className="flex items-center gap-2.5">
           <label
-            htmlFor={galleryInputId}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-700 shadow-xs active:scale-95"
+            htmlFor={scanMode === "batch" ? batchGalleryInputId : galleryInputId}
+            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-slate-700 shadow-xs active:scale-95"
           >
             <Upload className="h-5 w-5 text-blue-600" />
-            <span className="mt-1 text-[11px] font-bold">Thư viện</span>
+            <span className="mt-1 text-[11px] font-bold">
+              {scanMode === "batch" ? "Nhiều ảnh" : "Thư viện"}
+            </span>
           </label>
 
           <button
@@ -836,7 +1061,7 @@ export default function CameraScanner({
             className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-blue-600 py-4 text-base font-extrabold text-white shadow-lg shadow-blue-600/30 transition active:scale-[0.97] disabled:opacity-50"
           >
             <Camera className="h-6 w-6" />
-            CHỤP CHẤM NGAY
+            {scanMode === "batch" ? "CHỤP & TỜ TIẾP" : "CHỤP CHẤM NGAY"}
           </button>
 
           <label
@@ -847,6 +1072,115 @@ export default function CameraScanner({
             <Smartphone className="h-5 w-5 text-emerald-600" />
             <span className="mt-1 text-[11px] font-bold">Cam gốc</span>
           </label>
+        </div>
+      )}
+
+      {/* Danh sách hàng đợi các bài vừa chụp liên tiếp */}
+      {batchQueue.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
+              Hàng đợi chấm nhanh ({doneCount}/{batchQueue.length} xong)
+            </h3>
+            {pendingCount === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  queueRef.current = [];
+                  setBatchQueue([]);
+                }}
+                className="text-xs font-semibold text-slate-400 hover:text-slate-600"
+              >
+                Xóa danh sách
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            {batchQueue.map((item, idx) => (
+              <div
+                key={item.id}
+                onClick={() => {
+                  if (item.status === "done" && item.paper) {
+                    setCapturedImage(item.imageDataUrl);
+                    setExtraction(item.paper.extraction);
+                    setGrade(item.paper.grade);
+                    setLastElapsedMs(item.elapsedMs ?? null);
+                    setEditingPaperId(item.paper.id);
+                  }
+                }}
+                className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 text-xs ${
+                  item.status === "done"
+                    ? "cursor-pointer border-emerald-200 bg-emerald-50/40"
+                    : item.status === "error"
+                    ? "border-rose-200 bg-rose-50"
+                    : "border-slate-200 bg-slate-50"
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  {item.status === "done" && item.paper ? (
+                    <>
+                      <div className="truncate font-bold text-slate-900">
+                        {item.paper.studentName}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-700">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Đã lưu kho 7 ngày
+                        {item.elapsedMs
+                          ? ` • ${(item.elapsedMs / 1000).toFixed(1)}s`
+                          : ""}
+                      </div>
+                    </>
+                  ) : item.status === "error" ? (
+                    <>
+                      <div className="font-bold text-rose-700">
+                        Bài #{batchQueue.length - idx} lỗi
+                      </div>
+                      <div className="truncate text-[11px] text-rose-600">
+                        {item.errorMsg}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center gap-2 font-semibold text-slate-700">
+                      {item.status === "processing" ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                      ) : (
+                        <Clock className="h-4 w-4 text-slate-400" />
+                      )}
+                      <span>
+                        {item.status === "processing"
+                          ? `Đang chấm bài #${batchQueue.length - idx}...`
+                          : `Đang chờ lượt #${batchQueue.length - idx}`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {item.status === "done" && item.paper && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-lg bg-red-50 px-2.5 py-1 text-sm font-black text-red-600 ring-1 ring-red-200">
+                      {formatScoreVN(item.paper.grade.totalScore)}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                  </div>
+                )}
+
+                {item.status === "error" && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateQueueItem(item.id, { status: "queued" });
+                      pumpBatchQueue();
+                    }}
+                    className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                  >
+                    Thử lại
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
