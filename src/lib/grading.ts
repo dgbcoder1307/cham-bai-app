@@ -42,16 +42,26 @@ export function normalizeShortAnswer(val: string | null | undefined): string {
     .replace(/^0+(?=\d)/, ""); // Bỏ số 0 vô nghĩa ở đầu số nguyên
 }
 
+export function isSinglePart1Choice(val: string | null | undefined): boolean {
+  return val === "A" || val === "B" || val === "C" || val === "D";
+}
+
+export function isSinglePart2Choice(val: string | null | undefined): boolean {
+  return val === "D" || val === "S";
+}
+
 export function gradeStudentExam(
   extraction: StudentExtraction,
   answerKey: AnswerKey
 ): GradeResult {
-  // Phần I: 18 câu, mỗi câu 0.25đ
+  // Phần I: 18 câu, mỗi câu 0.25đ (Bỏ trống hoặc tô >= 2 đáp án => SAI)
   const part1: GradedPart1Item[] = Array.from({ length: PART1_COUNT }, (_, idx) => {
     const studentItem = extraction.part1[idx];
     const student = studentItem?.answer ?? null;
     const correct = answerKey.part1[idx] ?? null;
-    const isCorrect = Boolean(student && correct && student === correct);
+    const isCorrect = Boolean(
+      isSinglePart1Choice(student) && correct && student === correct
+    );
     return {
       question: idx + 1,
       student,
@@ -64,14 +74,16 @@ export function gradeStudentExam(
 
   const part1Score = roundScore(part1.reduce((sum, item) => sum + item.score, 0));
 
-  // Phần II: 4 câu Đúng/Sai, mỗi câu 4 ý a,b,c,d
+  // Phần II: 4 câu Đúng/Sai, mỗi câu 4 ý a,b,c,d (Bỏ trống hoặc tô cả 2 ô Đ/S => SAI ý đó)
   const part2: GradedPart2Item[] = Array.from({ length: PART2_COUNT }, (_, idx) => {
     const studentQ = extraction.part2[idx];
     const correctQ = answerKey.part2[idx];
     const items: GradedPart2SubItem[] = PART2_SUBS.map((sub) => {
       const student = studentQ?.[sub] ?? null;
       const correct = correctQ?.[sub] ?? null;
-      const isCorrect = Boolean(student && correct && student === correct);
+      const isCorrect = Boolean(
+        isSinglePart2Choice(student) && correct && student === correct
+      );
       return {
         sub,
         student,

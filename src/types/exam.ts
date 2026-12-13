@@ -1,5 +1,7 @@
 export type Part1Choice = "A" | "B" | "C" | "D";
+export type Part1StudentAnswer = Part1Choice | "MULTI" | string | null;
 export type Part2Choice = "D" | "S"; // Đúng / Sai
+export type Part2StudentAnswer = Part2Choice | "MULTI" | null;
 export type Part2SubKey = "a" | "b" | "c" | "d";
 
 export interface Part2Answer {
@@ -31,14 +33,14 @@ export interface StudentExtraction {
   studentName: string;
   examCode: string;
   part1: {
-    answer: Part1Choice | null;
+    answer: Part1StudentAnswer;
     box?: BoundingBox;
   }[];
   part2: {
-    a: Part2Choice | null;
-    b: Part2Choice | null;
-    c: Part2Choice | null;
-    d: Part2Choice | null;
+    a: Part2StudentAnswer;
+    b: Part2StudentAnswer;
+    c: Part2StudentAnswer;
+    d: Part2StudentAnswer;
     box?: BoundingBox;
     subBoxes?: Partial<Record<Part2SubKey, BoundingBox>>;
   }[];
@@ -50,7 +52,7 @@ export interface StudentExtraction {
 
 export interface GradedPart1Item {
   question: number; // 1..18
-  student: Part1Choice | null;
+  student: Part1StudentAnswer;
   correct: Part1Choice | null;
   isCorrect: boolean;
   score: number;
@@ -59,7 +61,7 @@ export interface GradedPart1Item {
 
 export interface GradedPart2SubItem {
   sub: Part2SubKey;
-  student: Part2Choice | null;
+  student: Part2StudentAnswer;
   correct: Part2Choice | null;
   isCorrect: boolean;
   box?: BoundingBox;

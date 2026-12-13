@@ -51,19 +51,46 @@ export function extractBubbleMarks(grade: GradeResult): {
     const cy = (q.box.ymin + q.box.ymax) / 2;
     const r = Math.max(6, Math.min(h * 0.45, w * 0.095));
 
-    if (q.student && q.student in PART1_INDEX) {
-      const idx = PART1_INDEX[q.student];
-      const cx = q.box.xmin + ((idx + 0.5) / 4) * w;
-      bubbles.push({
-        key: `p1-${q.question}-wrong`,
-        part: 1,
-        question: q.question,
-        cx,
-        cy,
-        r,
-        color: "red",
-        title: `Câu ${q.question}: Khoanh sai (${q.student})`,
-      });
+    if (q.student) {
+      const choices = (
+        q.student.match(/[ABCD]/g) || []
+      ) as Part1Choice[];
+      if (choices.length > 0) {
+        for (const ch of choices) {
+          if (choices.length > 1 && ch === q.correct) continue; // Sẽ tô xanh đáp án đúng bên dưới
+          const idx = PART1_INDEX[ch];
+          const cx = q.box.xmin + ((idx + 0.5) / 4) * w;
+          bubbles.push({
+            key: `p1-${q.question}-wrong-${ch}`,
+            part: 1,
+            question: q.question,
+            cx,
+            cy,
+            r,
+            color: "red",
+            title:
+              choices.length > 1
+                ? `Câu ${q.question}: Tô nhiều đáp án (${q.student}) - Tính sai`
+                : `Câu ${q.question}: Khoanh sai (${ch})`,
+          });
+        }
+      } else if (q.student === "MULTI") {
+        // Trường hợp AI trả về MULTI chung: bôi đỏ cả 3 ô sai còn lại
+        (["A", "B", "C", "D"] as Part1Choice[]).forEach((ch, idx) => {
+          if (ch === q.correct) return;
+          const cx = q.box!.xmin + ((idx + 0.5) / 4) * w;
+          bubbles.push({
+            key: `p1-${q.question}-multi-${ch}`,
+            part: 1,
+            question: q.question,
+            cx,
+            cy,
+            r,
+            color: "red",
+            title: `Câu ${q.question}: Tô nhiều đáp án - Tính sai`,
+          });
+        });
+      }
     }
 
     if (q.correct && q.correct in PART1_INDEX) {
@@ -95,7 +122,24 @@ export function extractBubbleMarks(grade: GradeResult): {
       if (sub.isCorrect) return;
       const cy = q.box!.ymin + ((rowIdx + 0.5) / 4) * h;
 
-      if (sub.student && sub.student in PART2_INDEX) {
+      if (sub.student === "MULTI") {
+        // Tô cả 2 ô Đúng & Sai => bôi đỏ ô sai, ô đúng bôi xanh bên dưới
+        (["D", "S"] as Part2Choice[]).forEach((opt) => {
+          if (opt === sub.correct) return;
+          const colIdx = PART2_INDEX[opt];
+          const cx = q.box!.xmin + ((colIdx + 0.5) / 2) * w;
+          bubbles.push({
+            key: `p2-${q.question}-${sub.sub}-multi-${opt}`,
+            part: 2,
+            question: q.question,
+            cx,
+            cy,
+            r,
+            color: "red",
+            title: `II.${q.question}${sub.sub}: Tô cả 2 ô Đ/S (Tính sai)`,
+          });
+        });
+      } else if (sub.student && sub.student in PART2_INDEX) {
         const colIdx = PART2_INDEX[sub.student];
         const cx = q.box!.xmin + ((colIdx + 0.5) / 2) * w;
         bubbles.push({

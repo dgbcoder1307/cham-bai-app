@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BoundingBox, StudentExtraction } from "@/types/exam";
 
-const COMPACT_SYSTEM_PROMPT = `Đọc phiếu trả lời trắc nghiệm THPT 2025 trong ảnh. Chỉ chọn ô được tô chì đậm. Trả JSON đúng schema:
+const COMPACT_SYSTEM_PROMPT = `Đọc phiếu trả lời trắc nghiệm THPT 2025 trong ảnh. Trả JSON đúng schema:
 - n: Họ tên thí sinh (mục 4, ghi "Chưa rõ tên" nếu trống)
 - c: Mã đề 3 chữ số (mục 8)
-- p1: Mảng 18 phần tử cho Câu 1-18 Phần I (Cột 1 câu 1-10, Cột 2 câu 11-18): { a: "A"|"B"|"C"|"D"|null, b: [ymin, xmin, ymax, xmax] }. Lưu ý: b là tọa độ 0-1000 bao CHÍNH XÁC 4 ô tròn A, B, C, D của câu đó (từ mép trái ô A đến mép phải ô D, KHÔNG bao gồm số thứ tự câu).
-- p2: Mảng 4 phần tử cho Câu 1-4 Phần II: { a, b, c, d: "D"|"S"|null, box: [ymin, xmin, ymax, xmax] } ("D" = Đúng, "S" = Sai). Lưu ý: box là tọa độ 0-1000 bao CHÍNH XÁC lưới 8 ô tròn (4 hàng a,b,c,d x 2 cột Đúng, Sai), KHÔNG bao gồm chữ a) b) c) d) hay tiêu đề.
-- p3: Mảng 6 phần tử cho Câu 1-6 Phần III: { a: chuỗi đáp án, b: [ymin, xmin, ymax, xmax] }. Lưu ý bố cục 4 cột con của mỗi câu: hàng "-" chỉ có ở cột 1, hàng "," chỉ có ở cột 2 và cột 3, hàng "0"-"9" có đủ 4 cột. Đọc kỹ từng cột con từ trái qua phải, giữ nguyên dấu "-" và dấu ",", trống hết thì "".`;
+- p1: Mảng 18 phần tử cho Câu 1-18 Phần I (Cột 1 câu 1-10, Cột 2 câu 11-18): { a: string | null, b: [ymin, xmin, ymax, xmax] }.
+  + Kiểm tra kỹ cả 4 ô A, B, C, D của câu đó:
+    * Nếu không tô ô nào: trả null.
+    * Nếu chỉ tô 1 ô: trả "A", "B", "C", hoặc "D".
+    * QUAN TRỌNG: Nếu học sinh tô từ 2 ô trở lên trong cùng 1 câu (ví dụ tô cả A và C, hoặc gạch bỏ rồi tô ô khác mà cả 2 ô đều đậm): KHÔNG tự chọn 1 ô, hãy liệt kê các ô đã tô cách nhau bằng dấu phẩy (ví dụ "A,C") hoặc trả "MULTI".
+  + b là tọa độ 0-1000 bao CHÍNH XÁC 4 ô tròn A, B, C, D của câu đó (từ mép trái ô A đến mép phải ô D, KHÔNG bao gồm số thứ tự câu).
+- p2: Mảng 4 phần tử cho Câu 1-4 Phần II: { a, b, c, d: string | null, box: [ymin, xmin, ymax, xmax] }.
+  + Với mỗi ý a, b, c, d: chỉ tô Đúng trả "D", chỉ tô Sai trả "S", bỏ trống trả null. Nếu tô CẢ 2 ô Đúng và Sai trong cùng 1 ý: trả "MULTI".
+  + box là tọa độ 0-1000 bao CHÍNH XÁC lưới 8 ô tròn (4 hàng a,b,c,d x 2 cột Đúng, Sai), KHÔNG bao gồm chữ a) b) c) d) hay tiêu đề.
+- p3: Mảng 6 phần tử cho Câu 1-6 Phần III: { a: chuỗi đáp án, b: [ymin, xmin, ymax, xmax] }. Lưu ý bố cục 4 cột con của mỗi câu: hàng "-" chỉ có ở cột 1, hàng "," chỉ có ở cột 2 và cột 3, hàng "0"-"9" có đủ 4 cột. Nếu trong CÙNG 1 cột con có >= 2 ô được tô, trả "MULTI". Trống hết thì "".`;
 
 const COMPACT_SCHEMA = {
   type: "OBJECT",
@@ -164,15 +171,31 @@ export async function POST(req: NextRequest) {
       p3?: Array<{ a: string; b?: number[] }>;
     };
 
-    const normalizeP1 = (v: string | null | undefined) => {
+    const normalizeP1 = (v: string | null | undefined): string | null => {
       const up = (v || "").trim().toUpperCase();
-      return up === "A" || up === "B" || up === "C" || up === "D" ? up : null;
+      if (!up || up === "NULL" || up === "NONE") return null;
+      if (up.includes("MULTI")) return "MULTI";
+      const letters = Array.from(new Set(up.match(/[ABCD]/g) || []));
+      if (letters.length === 0) return null;
+      if (letters.length === 1) return letters[0];
+      return letters.join(","); // Tô >= 2 đáp án (VD: "A,C") -> tính sai
     };
 
-    const normalizeP2 = (v: string | null | undefined) => {
+    const normalizeP2 = (
+      v: string | null | undefined
+    ): "D" | "S" | "MULTI" | null => {
       const up = (v || "").trim().toUpperCase();
-      if (up === "D" || up === "Đ" || up === "ĐÚNG" || up === "T") return "D";
-      if (up === "S" || up === "SAI" || up === "F") return "S";
+      if (!up || up === "NULL" || up === "NONE") return null;
+      if (up.includes("MULTI")) return "MULTI";
+      const hasD =
+        up.includes("D") ||
+        up.includes("Đ") ||
+        up.includes("ĐÚNG") ||
+        up === "T";
+      const hasS = up.includes("S") || up.includes("SAI") || up === "F";
+      if (hasD && hasS) return "MULTI";
+      if (hasD) return "D";
+      if (hasS) return "S";
       return null;
     };
 

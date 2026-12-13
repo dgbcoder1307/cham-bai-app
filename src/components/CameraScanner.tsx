@@ -658,7 +658,13 @@ export default function CameraScanner({
                               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                             ) : (
                               <span className="font-bold text-red-600">
-                                ĐA: {item.correct || "?"}
+                                {item.student &&
+                                (item.student === "MULTI" ||
+                                  item.student.includes(","))
+                                  ? `Tô ≥2 ô • ĐA: ${item.correct || "?"}`
+                                  : !item.student
+                                  ? `Trống • ĐA: ${item.correct || "?"}`
+                                  : `ĐA: ${item.correct || "?"}`}
                               </span>
                             )}
                           </div>
@@ -735,7 +741,9 @@ export default function CameraScanner({
                                 >
                                   {sub.sub}){" "}
                                   {!sub.isCorrect &&
-                                    `(ĐA: ${sub.correct === "D" ? "Đ" : "S"})`}
+                                    (sub.student === "MULTI"
+                                      ? `(Tô 2 ô • ĐA: ${sub.correct === "D" ? "Đ" : "S"})`
+                                      : `(ĐA: ${sub.correct === "D" ? "Đ" : "S"})`)}
                                 </span>
                                 <div className="flex gap-1">
                                   {(["D", "S"] as Part2Choice[]).map((opt) => (
