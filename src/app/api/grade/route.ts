@@ -14,11 +14,11 @@ Quy tắc đọc từng phần:
    - Mỗi câu có 4 ý a, b, c, d. Mỗi ý có 2 ô: "Đúng" (trả về "D") và "Sai" (trả về "S").
    - Trả về "subBoxes" chứa tọa độ [ymin, xmin, ymax, xmax] (0-1000) cho từng ý a, b, c, d và "box" cho toàn bộ câu đó.
 5. "part3": Đọc PHẦN III từ Câu 1 đến Câu 6 (6 cột lớn từ trái sang phải).
-   - Mỗi cột câu có 4 cột con từ trái sang phải. Đọc từ cột con 1 đến cột con 4 xem ô nào được tô:
+   - Mỗi câu có 4 cột ô tròn từ trái sang phải (tương ứng tối đa 4 ký tự). Hãy kiểm tra lần lượt từng cột con 1, 2, 3, 4 từ trên xuống dưới xem có ô nào tô chì đậm không:
      + Hàng "-" là dấu âm "-"
      + Hàng "," là dấu phẩy ","
      + Hàng "0" đến "9" là chữ số tương ứng.
-   - Ghép các ký tự đọc được từ trái sang phải thành chuỗi đáp án (ví dụ: "-0,6", "12,2", "111", "4,25"). Nếu không tô gì, trả chuỗi rỗng "".
+   - Chú ý không bỏ sót chữ số ở cột đầu tiên (ví dụ "14", "12,2", "4,25", "-0,6"). Nếu cột nào không tô thì bỏ qua. Nếu cả 4 cột trống, trả chuỗi rỗng "".
    - "box": Tọa độ [ymin, xmin, ymax, xmax] (0-1000) bao quanh vùng các ô đã tô (hoặc toàn cột câu đó).
 
 Chỉ trả về JSON hợp lệ đúng schema, không giải thích thêm.`;
@@ -170,40 +170,52 @@ export async function POST(req: NextRequest) {
 
     const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-
-    const response = await fetch(geminiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: GEMINI_SYSTEM_PROMPT }],
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: "Hãy đọc toàn bộ phiếu trả lời trắc nghiệm trong ảnh (Họ tên, Mã đề, Phần I câu 1-18, Phần II câu 1-4, Phần III câu 1-6) cùng tọa độ các câu.",
-              },
-              {
-                inlineData: {
-                  mimeType,
-                  data: cleanBase64,
-                },
-              },
-            ],
+    const callGeminiModel = async (
+      model: string,
+      useThinkingBudget: boolean
+    ) => {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      return fetch(geminiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: GEMINI_SYSTEM_PROMPT }],
           },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseSchema: RESPONSE_SCHEMA,
-        },
-      }),
-    });
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: "Hãy đọc thật chính xác toàn bộ phiếu trả lời trắc nghiệm trong ảnh (Họ tên, Mã đề, Phần I câu 1-18, Phần II câu 1-4, Phần III câu 1-6) cùng tọa độ các câu.",
+                },
+                {
+                  inlineData: {
+                    mimeType,
+                    data: cleanBase64,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+            responseSchema: RESPONSE_SCHEMA,
+            ...(useThinkingBudget
+              ? { thinkingConfig: { thinkingBudget: 512 } }
+              : {}),
+          },
+        }),
+      });
+    };
+
+    let response = await callGeminiModel("gemini-3-flash-preview", true);
+    if (response.status === 404 || response.status === 400) {
+      response = await callGeminiModel("gemini-3.5-flash-lite", false);
+    }
 
     if (!response.ok) {
       const errText = await response.text();

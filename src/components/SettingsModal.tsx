@@ -66,14 +66,17 @@ export default function SettingsModal({
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
             <label className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-slate-800">
               <KeyRound className="h-4 w-4 text-blue-600" />
-              Gemini API Key (Bắt buộc để đọc ảnh)
+              Gemini API Key (Tùy chọn ghi đè)
             </label>
+            <p className="mb-2 text-xs text-emerald-700 font-medium">
+              Web đã tích hợp sẵn API Key chung trên hệ thống. Bạn chỉ cần điền ô này nếu muốn dùng key riêng khác.
+            </p>
             <input
               type="password"
               value={geminiApiKey}
               onChange={(e) => setGeminiApiKey(e.target.value)}
-              placeholder="AIzaSy..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono outline-none focus:border-blue-500"
+              placeholder="Để trống để dùng Key mặc định của web"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-mono outline-none focus:border-blue-500"
             />
             <a
               href="https://aistudio.google.com/apikey"
