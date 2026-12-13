@@ -1,0 +1,10 @@
+{
+  "name": "Chấm Bài Nhanh",
+  "short_name": "Chấm Bài",
+  "description": "Chụp ảnh chấm bài kiểm tra trắc nghiệm 3 phần, bôi đỏ câu sai và lưu kho 7 ngày",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "orientation": "portrait"
+}
