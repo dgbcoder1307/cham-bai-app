@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BoundingBox, GradeResult } from "@/types/exam";
+import { GradeResult, Part1Choice, Part2Choice } from "@/types/exam";
 import { formatScoreVN } from "@/lib/grading";
 
 interface GradedSheetOverlayProps {
@@ -12,67 +12,136 @@ interface GradedSheetOverlayProps {
   onSelectQuestion?: (part: 1 | 2 | 3, question: number) => void;
 }
 
-interface WrongHighlight {
+interface BubbleMark {
   key: string;
-  part: 1 | 2 | 3;
+  part: 1 | 2;
   question: number;
-  label: string;
-  box: BoundingBox;
+  cx: number; // 0..1000
+  cy: number; // 0..1000
+  r: number; // 0..1000 (radius in X-scale)
+  color: "red" | "green";
+  title: string;
 }
 
-export function extractWrongHighlights(grade: GradeResult): WrongHighlight[] {
-  const list: WrongHighlight[] = [];
+interface Part3Badge {
+  key: string;
+  question: number;
+  x: number; // 0..1000
+  y: number; // 0..1000
+  correctLabel: string;
+}
 
+const PART1_INDEX: Record<Part1Choice, number> = { A: 0, B: 1, C: 2, D: 3 };
+const PART2_INDEX: Record<Part2Choice, number> = { D: 0, S: 1 };
+
+export function extractBubbleMarks(grade: GradeResult): {
+  bubbles: BubbleMark[];
+  part3Badges: Part3Badge[];
+} {
+  const bubbles: BubbleMark[] = [];
+  const part3Badges: Part3Badge[] = [];
+
+  // Phần I: Bôi đỏ trực tiếp vào ô tô sai, bôi xanh vào ô đáp án đúng
   for (const q of grade.part1) {
-    if (!q.isCorrect && q.box) {
-      list.push({
-        key: `p1-${q.question}`,
+    if (q.isCorrect || !q.box) continue;
+    const w = q.box.xmax - q.box.xmin;
+    const h = q.box.ymax - q.box.ymin;
+    if (w <= 0 || h <= 0) continue;
+
+    const cy = (q.box.ymin + q.box.ymax) / 2;
+    const r = Math.max(6, Math.min(h * 0.45, w * 0.095));
+
+    if (q.student && q.student in PART1_INDEX) {
+      const idx = PART1_INDEX[q.student];
+      const cx = q.box.xmin + ((idx + 0.5) / 4) * w;
+      bubbles.push({
+        key: `p1-${q.question}-wrong`,
         part: 1,
         question: q.question,
-        label: `C${q.question}: ${q.correct || "?"}`,
-        box: q.box,
+        cx,
+        cy,
+        r,
+        color: "red",
+        title: `Câu ${q.question}: Khoanh sai (${q.student})`,
+      });
+    }
+
+    if (q.correct && q.correct in PART1_INDEX) {
+      const idx = PART1_INDEX[q.correct];
+      const cx = q.box.xmin + ((idx + 0.5) / 4) * w;
+      bubbles.push({
+        key: `p1-${q.question}-correct`,
+        part: 1,
+        question: q.question,
+        cx,
+        cy,
+        r,
+        color: "green",
+        title: `Câu ${q.question}: Đáp án đúng (${q.correct})`,
       });
     }
   }
 
+  // Phần II: Bôi đỏ ô Đúng/Sai tô nhầm, bôi xanh ô đáp án đúng cho từng ý sai
   for (const q of grade.part2) {
-    let addedSub = false;
-    for (const sub of q.items) {
-      if (!sub.isCorrect && sub.box) {
-        addedSub = true;
-        list.push({
-          key: `p2-${q.question}-${sub.sub}`,
+    if (!q.box) continue;
+    const w = q.box.xmax - q.box.xmin;
+    const h = q.box.ymax - q.box.ymin;
+    if (w <= 0 || h <= 0) continue;
+
+    const r = Math.max(6, Math.min((h / 4) * 0.42, (w / 2) * 0.22));
+
+    q.items.forEach((sub, rowIdx) => {
+      if (sub.isCorrect) return;
+      const cy = q.box!.ymin + ((rowIdx + 0.5) / 4) * h;
+
+      if (sub.student && sub.student in PART2_INDEX) {
+        const colIdx = PART2_INDEX[sub.student];
+        const cx = q.box!.xmin + ((colIdx + 0.5) / 2) * w;
+        bubbles.push({
+          key: `p2-${q.question}-${sub.sub}-wrong`,
           part: 2,
           question: q.question,
-          label: `${q.question}${sub.sub}: ${sub.correct === "D" ? "Đ" : sub.correct === "S" ? "S" : "?"}`,
-          box: sub.box,
+          cx,
+          cy,
+          r,
+          color: "red",
+          title: `II.${q.question}${sub.sub}: Chọn sai`,
         });
       }
-    }
-    if (!addedSub && q.correctCount < 4 && q.box) {
-      list.push({
-        key: `p2-${q.question}`,
-        part: 2,
-        question: q.question,
-        label: `II.${q.question} (${q.correctCount}/4)`,
-        box: q.box,
-      });
-    }
+
+      if (sub.correct && sub.correct in PART2_INDEX) {
+        const colIdx = PART2_INDEX[sub.correct];
+        const cx = q.box!.xmin + ((colIdx + 0.5) / 2) * w;
+        bubbles.push({
+          key: `p2-${q.question}-${sub.sub}-correct`,
+          part: 2,
+          question: q.question,
+          cx,
+          cy,
+          r,
+          color: "green",
+          title: `II.${q.question}${sub.sub}: Đáp án đúng (${
+            sub.correct === "D" ? "Đúng" : "Sai"
+          })`,
+        });
+      }
+    });
   }
 
+  // Phần III: Không kẻ khung to, chỉ gắn nhãn xanh đáp án đúng gọn ở đầu cột câu sai
   for (const q of grade.part3) {
-    if (!q.isCorrect && q.box) {
-      list.push({
-        key: `p3-${q.question}`,
-        part: 3,
-        question: q.question,
-        label: `III.${q.question}: ${q.correct || "?"}`,
-        box: q.box,
-      });
-    }
+    if (q.isCorrect || !q.box) continue;
+    part3Badges.push({
+      key: `p3-${q.question}`,
+      question: q.question,
+      x: (q.box.xmin + q.box.xmax) / 2,
+      y: Math.max(20, q.box.ymin),
+      correctLabel: q.correct || "?",
+    });
   }
 
-  return list;
+  return { bubbles, part3Badges };
 }
 
 export default function GradedSheetOverlay({
@@ -82,7 +151,7 @@ export default function GradedSheetOverlay({
   classNameLabel,
   onSelectQuestion,
 }: GradedSheetOverlayProps) {
-  const highlights = extractWrongHighlights(grade);
+  const { bubbles, part3Badges } = extractBubbleMarks(grade);
 
   return (
     <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-lg">
@@ -103,44 +172,68 @@ export default function GradedSheetOverlay({
           <span className="text-xs font-bold text-red-500">/ 10</span>
         </div>
         <div className="text-[10px] font-semibold text-slate-600">
-          I: {formatScoreVN(grade.part1Score)} • II: {formatScoreVN(grade.part2Score)} • III:{" "}
+          I: {formatScoreVN(grade.part1Score)} • II:{" "}
+          {formatScoreVN(grade.part2Score)} • III:{" "}
           {formatScoreVN(grade.part3Score)}
         </div>
         {classNameLabel && (
-          <div className="text-[10px] font-medium text-slate-500 truncate max-w-[160px]">
+          <div className="max-w-[160px] truncate text-[10px] font-medium text-slate-500">
             {studentName} • {classNameLabel}
           </div>
         )}
       </div>
 
-      {/* Bôi đỏ trực tiếp các câu sai */}
-      {highlights.map((h) => {
-        const top = `${Math.max(0, h.box.ymin / 10)}%`;
-        const left = `${Math.max(0, h.box.xmin / 10)}%`;
-        const width = `${Math.max(2, (h.box.xmax - h.box.xmin) / 10)}%`;
-        const height = `${Math.max(1.5, (h.box.ymax - h.box.ymin) / 10)}%`;
+      {/* Bôi đỏ trực tiếp vào ô sai, bôi xanh vào ô đúng */}
+      {bubbles.map((b) => {
+        const sizePct = `${(b.r * 2) / 10}%`;
+        const left = `${b.cx / 10}%`;
+        const top = `${b.cy / 10}%`;
 
         return (
           <button
-            key={h.key}
+            key={b.key}
             type="button"
-            onClick={() => onSelectQuestion?.(h.part, h.question)}
-            style={{ top, left, width, height }}
-            title={`Sai - Đáp án đúng: ${h.label}`}
-            className="group absolute rounded border-2 border-red-600 bg-red-500/25 transition-colors hover:bg-red-500/40"
-          >
-            <span className="absolute -right-1 -top-4 whitespace-nowrap rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold leading-none text-white shadow">
-              {h.label}
-            </span>
-          </button>
+            title={b.title}
+            onClick={() => onSelectQuestion?.(b.part, b.question)}
+            style={{
+              left,
+              top,
+              width: sizePct,
+              aspectRatio: "1 / 1",
+              transform: "translate(-50%, -50%)",
+            }}
+            className={`absolute rounded-full transition-transform active:scale-125 ${
+              b.color === "red"
+                ? "bg-red-500/60 ring-2 ring-red-600"
+                : "bg-emerald-500/65 ring-2 ring-emerald-600"
+            }`}
+          />
         );
       })}
+
+      {/* Nhãn gọn cho Phần III (trả lời ngắn) */}
+      {part3Badges.map((badge) => (
+        <button
+          key={badge.key}
+          type="button"
+          onClick={() => onSelectQuestion?.(3, badge.question)}
+          style={{
+            left: `${badge.x / 10}%`,
+            top: `${badge.y / 10}%`,
+            transform: "translate(-50%, -50%)",
+          }}
+          className="absolute flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-600/95 px-2 py-0.5 text-[10px] font-extrabold text-white shadow ring-1 ring-white/80"
+        >
+          <span className="inline-block h-2 w-2 rounded-full bg-red-400" />
+          ĐA: {badge.correctLabel}
+        </button>
+      ))}
     </div>
   );
 }
 
 /**
- * Vẽ ảnh có sẵn khung đỏ + tem điểm để lưu lên Cloud / tải về
+ * Vẽ trực tiếp chấm đỏ (ô sai) & chấm xanh (ô đúng) lên ảnh để lưu Cloud / tải về
  */
 export async function renderAnnotatedImageDataUrl(
   imageSrc: string,
@@ -164,31 +257,40 @@ export async function renderAnnotatedImageDataUrl(
 
       ctx.drawImage(img, 0, 0);
 
-      const highlights = extractWrongHighlights(grade);
-      const lineW = Math.max(3, Math.round(img.width * 0.004));
-      const fontSize = Math.max(14, Math.round(img.width * 0.018));
+      const { bubbles, part3Badges } = extractBubbleMarks(grade);
+      const strokeW = Math.max(2, Math.round(img.width * 0.0028));
+      const fontSize = Math.max(13, Math.round(img.width * 0.017));
 
-      for (const h of highlights) {
-        const x = (h.box.xmin / 1000) * img.width;
-        const y = (h.box.ymin / 1000) * img.height;
-        const w = ((h.box.xmax - h.box.xmin) / 1000) * img.width;
-        const hPx = ((h.box.ymax - h.box.ymin) / 1000) * img.height;
+      for (const b of bubbles) {
+        const cx = (b.cx / 1000) * img.width;
+        const cy = (b.cy / 1000) * img.height;
+        const r = (b.r / 1000) * img.width;
 
-        ctx.fillStyle = "rgba(239, 68, 68, 0.24)";
-        ctx.fillRect(x, y, w, hPx);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle =
+          b.color === "red"
+            ? "rgba(239, 68, 68, 0.58)"
+            : "rgba(16, 185, 129, 0.62)";
+        ctx.fill();
+        ctx.lineWidth = strokeW;
+        ctx.strokeStyle = b.color === "red" ? "#dc2626" : "#059669";
+        ctx.stroke();
+      }
 
-        ctx.strokeStyle = "#dc2626";
-        ctx.lineWidth = lineW;
-        ctx.strokeRect(x, y, w, hPx);
+      // Nhãn đáp án đúng gọn cho Phần III
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      for (const badge of part3Badges) {
+        const x = (badge.x / 1000) * img.width;
+        const y = (badge.y / 1000) * img.height;
+        const text = `ĐA: ${badge.correctLabel}`;
+        const textW = ctx.measureText(text).width + 14;
+        const boxH = fontSize + 8;
 
-        // Nhãn đáp án đúng
-        ctx.font = `bold ${fontSize}px sans-serif`;
-        const textW = ctx.measureText(h.label).width + 10;
-        const labelY = Math.max(fontSize + 4, y - 4);
-        ctx.fillStyle = "#dc2626";
-        ctx.fillRect(x, labelY - fontSize, textW, fontSize + 4);
+        ctx.fillStyle = "rgba(5, 150, 105, 0.92)";
+        ctx.fillRect(x - textW / 2, y - boxH / 2, textW, boxH);
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(h.label, x + 5, labelY - 2);
+        ctx.fillText(text, x - textW / 2 + 7, y + fontSize / 3);
       }
 
       // Tem điểm ở góc trên trái
@@ -199,7 +301,7 @@ export async function renderAnnotatedImageDataUrl(
       ctx.fillStyle = "rgba(255,255,255,0.94)";
       ctx.fillRect(pad, pad, stampW, stampH);
       ctx.strokeStyle = "#dc2626";
-      ctx.lineWidth = lineW + 1;
+      ctx.lineWidth = strokeW + 2;
       ctx.strokeRect(pad, pad, stampW, stampH);
 
       const scoreFont = Math.max(24, Math.round(img.width * 0.045));
@@ -214,11 +316,7 @@ export async function renderAnnotatedImageDataUrl(
       const subFont = Math.max(12, Math.round(img.width * 0.016));
       ctx.fillStyle = "#334155";
       ctx.font = `600 ${subFont}px sans-serif`;
-      ctx.fillText(
-        `${studentName}`,
-        pad + 14,
-        pad + scoreFont + subFont + 12
-      );
+      ctx.fillText(studentName, pad + 14, pad + scoreFont + subFont + 12);
 
       resolve(canvas.toDataURL("image/jpeg", 0.85));
     };

@@ -4,8 +4,8 @@ import { BoundingBox, StudentExtraction } from "@/types/exam";
 const COMPACT_SYSTEM_PROMPT = `Đọc phiếu trả lời trắc nghiệm THPT 2025 trong ảnh. Chỉ chọn ô được tô chì đậm. Trả JSON đúng schema:
 - n: Họ tên thí sinh (mục 4, ghi "Chưa rõ tên" nếu trống)
 - c: Mã đề 3 chữ số (mục 8)
-- p1: Mảng 18 phần tử cho Câu 1-18 Phần I (Cột 1 câu 1-10, Cột 2 câu 11-18): { a: "A"|"B"|"C"|"D"|null, b: [ymin, xmin, ymax, xmax] } (tọa độ 0-1000 bao hàng câu đó).
-- p2: Mảng 4 phần tử cho Câu 1-4 Phần II: { a, b, c, d: "D"|"S"|null, box: [ymin, xmin, ymax, xmax] } ("D" = Đúng, "S" = Sai).
+- p1: Mảng 18 phần tử cho Câu 1-18 Phần I (Cột 1 câu 1-10, Cột 2 câu 11-18): { a: "A"|"B"|"C"|"D"|null, b: [ymin, xmin, ymax, xmax] }. Lưu ý: b là tọa độ 0-1000 bao CHÍNH XÁC 4 ô tròn A, B, C, D của câu đó (từ mép trái ô A đến mép phải ô D, KHÔNG bao gồm số thứ tự câu).
+- p2: Mảng 4 phần tử cho Câu 1-4 Phần II: { a, b, c, d: "D"|"S"|null, box: [ymin, xmin, ymax, xmax] } ("D" = Đúng, "S" = Sai). Lưu ý: box là tọa độ 0-1000 bao CHÍNH XÁC lưới 8 ô tròn (4 hàng a,b,c,d x 2 cột Đúng, Sai), KHÔNG bao gồm chữ a) b) c) d) hay tiêu đề.
 - p3: Mảng 6 phần tử cho Câu 1-6 Phần III: { a: chuỗi đáp án, b: [ymin, xmin, ymax, xmax] }. Lưu ý bố cục 4 cột con của mỗi câu: hàng "-" chỉ có ở cột 1, hàng "," chỉ có ở cột 2 và cột 3, hàng "0"-"9" có đủ 4 cột. Đọc kỹ từng cột con từ trái qua phải, giữ nguyên dấu "-" và dấu ",", trống hết thì "".`;
 
 const COMPACT_SCHEMA = {
