@@ -1,143 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
-import { StudentExtraction } from "@/types/exam";
+import { BoundingBox, StudentExtraction } from "@/types/exam";
 
-const GEMINI_SYSTEM_PROMPT = `Bạn là hệ thống nhận diện phiếu trả lời trắc nghiệm chuẩn THPT 2025 của Việt Nam (PHIẾU TRẢ LỜI TRẮC NGHIỆM).
-Hãy đọc thật chính xác các ô đã tô đen/tô chì trên ảnh và trả về JSON theo đúng cấu trúc yêu cầu.
+const COMPACT_SYSTEM_PROMPT = `Đọc phiếu trả lời trắc nghiệm THPT 2025 trong ảnh. Chỉ chọn ô được tô chì đậm. Trả JSON đúng schema:
+- n: Họ tên thí sinh (mục 4, ghi "Chưa rõ tên" nếu trống)
+- c: Mã đề 3 chữ số (mục 8)
+- p1: Mảng 18 phần tử cho Câu 1-18 Phần I (Cột 1 câu 1-10, Cột 2 câu 11-18): { a: "A"|"B"|"C"|"D"|null, b: [ymin, xmin, ymax, xmax] } (tọa độ 0-1000 bao hàng câu đó).
+- p2: Mảng 4 phần tử cho Câu 1-4 Phần II: { a, b, c, d: "D"|"S"|null, box: [ymin, xmin, ymax, xmax] } ("D" = Đúng, "S" = Sai).
+- p3: Mảng 6 phần tử cho Câu 1-6 Phần III: { a: chuỗi đáp án, b: [ymin, xmin, ymax, xmax] }. Kiểm tra đủ 4 cột con từ trái qua phải (gồm "-", ",", "0"-"9"), không bỏ sót chữ số đầu; trống hết thì "".`;
 
-Quy tắc đọc từng phần:
-1. "studentName": Đọc chữ viết tay ở mục "4. Họ và tên thí sinh". Nếu không rõ, ghi "Chưa rõ tên".
-2. "examCode": Đọc 3 cột số ở mục "8. Mã đề thi" (từ trái sang phải, các hàng 0-9).
-3. "part1": Đọc PHẦN I từ Câu 1 đến Câu 18 (Cột 1 là câu 1-10, Cột 2 là câu 11-18). Mỗi câu có 4 ô A, B, C, D.
-   - Chỉ chọn ô được tô đậm nhất. Nếu bỏ trống hoặc tô 2 ô mờ không phân biệt được, trả null.
-   - "box": Tọa độ chuẩn hóa [ymin, xmin, ymax, xmax] (từ 0 đến 1000) bao quanh hàng của câu đó (từ số thứ tự câu đến hết ô D).
-4. "part2": Đọc PHẦN II từ Câu 1 đến Câu 4 (Khối 1 gồm Câu 1, Câu 2; Khối 2 gồm Câu 3, Câu 4).
-   - Mỗi câu có 4 ý a, b, c, d. Mỗi ý có 2 ô: "Đúng" (trả về "D") và "Sai" (trả về "S").
-   - Trả về "subBoxes" chứa tọa độ [ymin, xmin, ymax, xmax] (0-1000) cho từng ý a, b, c, d và "box" cho toàn bộ câu đó.
-5. "part3": Đọc PHẦN III từ Câu 1 đến Câu 6 (6 cột lớn từ trái sang phải).
-   - Mỗi câu có 4 cột ô tròn từ trái sang phải (tương ứng tối đa 4 ký tự). Hãy kiểm tra lần lượt từng cột con 1, 2, 3, 4 từ trên xuống dưới xem có ô nào tô chì đậm không:
-     + Hàng "-" là dấu âm "-"
-     + Hàng "," là dấu phẩy ","
-     + Hàng "0" đến "9" là chữ số tương ứng.
-   - Chú ý không bỏ sót chữ số ở cột đầu tiên (ví dụ "14", "12,2", "4,25", "-0,6"). Nếu cột nào không tô thì bỏ qua. Nếu cả 4 cột trống, trả chuỗi rỗng "".
-   - "box": Tọa độ [ymin, xmin, ymax, xmax] (0-1000) bao quanh vùng các ô đã tô (hoặc toàn cột câu đó).
-
-Chỉ trả về JSON hợp lệ đúng schema, không giải thích thêm.`;
-
-const RESPONSE_SCHEMA = {
+const COMPACT_SCHEMA = {
   type: "OBJECT",
   properties: {
-    studentName: { type: "STRING" },
-    examCode: { type: "STRING" },
-    part1: {
+    n: { type: "STRING" },
+    c: { type: "STRING" },
+    p1: {
       type: "ARRAY",
       items: {
         type: "OBJECT",
         properties: {
-          question: { type: "INTEGER" },
-          answer: { type: "STRING", nullable: true },
-          box: {
-            type: "OBJECT",
-            properties: {
-              ymin: { type: "INTEGER" },
-              xmin: { type: "INTEGER" },
-              ymax: { type: "INTEGER" },
-              xmax: { type: "INTEGER" },
-            },
-            required: ["ymin", "xmin", "ymax", "xmax"],
-          },
+          a: { type: "STRING", nullable: true },
+          b: { type: "ARRAY", items: { type: "INTEGER" } },
         },
-        required: ["question", "answer", "box"],
+        required: ["a", "b"],
       },
     },
-    part2: {
+    p2: {
       type: "ARRAY",
       items: {
         type: "OBJECT",
         properties: {
-          question: { type: "INTEGER" },
           a: { type: "STRING", nullable: true },
           b: { type: "STRING", nullable: true },
           c: { type: "STRING", nullable: true },
           d: { type: "STRING", nullable: true },
-          box: {
-            type: "OBJECT",
-            properties: {
-              ymin: { type: "INTEGER" },
-              xmin: { type: "INTEGER" },
-              ymax: { type: "INTEGER" },
-              xmax: { type: "INTEGER" },
-            },
-            required: ["ymin", "xmin", "ymax", "xmax"],
-          },
-          subBoxes: {
-            type: "OBJECT",
-            properties: {
-              a: {
-                type: "OBJECT",
-                properties: {
-                  ymin: { type: "INTEGER" },
-                  xmin: { type: "INTEGER" },
-                  ymax: { type: "INTEGER" },
-                  xmax: { type: "INTEGER" },
-                },
-              },
-              b: {
-                type: "OBJECT",
-                properties: {
-                  ymin: { type: "INTEGER" },
-                  xmin: { type: "INTEGER" },
-                  ymax: { type: "INTEGER" },
-                  xmax: { type: "INTEGER" },
-                },
-              },
-              c: {
-                type: "OBJECT",
-                properties: {
-                  ymin: { type: "INTEGER" },
-                  xmin: { type: "INTEGER" },
-                  ymax: { type: "INTEGER" },
-                  xmax: { type: "INTEGER" },
-                },
-              },
-              d: {
-                type: "OBJECT",
-                properties: {
-                  ymin: { type: "INTEGER" },
-                  xmin: { type: "INTEGER" },
-                  ymax: { type: "INTEGER" },
-                  xmax: { type: "INTEGER" },
-                },
-              },
-            },
-          },
+          box: { type: "ARRAY", items: { type: "INTEGER" } },
         },
-        required: ["question", "a", "b", "c", "d", "box"],
+        required: ["a", "b", "c", "d", "box"],
       },
     },
-    part3: {
+    p3: {
       type: "ARRAY",
       items: {
         type: "OBJECT",
         properties: {
-          question: { type: "INTEGER" },
-          answer: { type: "STRING" },
-          box: {
-            type: "OBJECT",
-            properties: {
-              ymin: { type: "INTEGER" },
-              xmin: { type: "INTEGER" },
-              ymax: { type: "INTEGER" },
-              xmax: { type: "INTEGER" },
-            },
-            required: ["ymin", "xmin", "ymax", "xmax"],
-          },
+          a: { type: "STRING" },
+          b: { type: "ARRAY", items: { type: "INTEGER" } },
         },
-        required: ["question", "answer", "box"],
+        required: ["a", "b"],
       },
     },
   },
-  required: ["studentName", "examCode", "part1", "part2", "part3"],
+  required: ["n", "c", "p1", "p2", "p3"],
 };
+
+function toBox(arr?: number[]): BoundingBox | undefined {
+  if (!Array.isArray(arr) || arr.length < 4) return undefined;
+  return { ymin: arr[0], xmin: arr[1], ymax: arr[2], xmax: arr[3] };
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -182,30 +101,23 @@ export async function POST(req: NextRequest) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: GEMINI_SYSTEM_PROMPT }],
+            parts: [{ text: COMPACT_SYSTEM_PROMPT }],
           },
           contents: [
             {
               role: "user",
               parts: [
-                {
-                  text: "Hãy đọc thật chính xác toàn bộ phiếu trả lời trắc nghiệm trong ảnh (Họ tên, Mã đề, Phần I câu 1-18, Phần II câu 1-4, Phần III câu 1-6) cùng tọa độ các câu.",
-                },
-                {
-                  inlineData: {
-                    mimeType,
-                    data: cleanBase64,
-                  },
-                },
+                { text: "Đọc phiếu trả lời trong ảnh." },
+                { inlineData: { mimeType, data: cleanBase64 } },
               ],
             },
           ],
           generationConfig: {
-            temperature: 0.1,
+            temperature: 0,
             responseMimeType: "application/json",
-            responseSchema: RESPONSE_SCHEMA,
+            responseSchema: COMPACT_SCHEMA,
             ...(useThinkingBudget
-              ? { thinkingConfig: { thinkingBudget: 512 } }
+              ? { thinkingConfig: { thinkingBudget: 256 } }
               : {}),
           },
         }),
@@ -239,19 +151,17 @@ export async function POST(req: NextRequest) {
     }
 
     const parsed = JSON.parse(rawText) as {
-      studentName?: string;
-      examCode?: string;
-      part1?: Array<{ question: number; answer: string | null; box?: { ymin: number; xmin: number; ymax: number; xmax: number } }>;
-      part2?: Array<{
-        question: number;
+      n?: string;
+      c?: string;
+      p1?: Array<{ a: string | null; b?: number[] }>;
+      p2?: Array<{
         a: string | null;
         b: string | null;
         c: string | null;
         d: string | null;
-        box?: { ymin: number; xmin: number; ymax: number; xmax: number };
-        subBoxes?: Record<string, { ymin: number; xmin: number; ymax: number; xmax: number }>;
+        box?: number[];
       }>;
-      part3?: Array<{ question: number; answer: string; box?: { ymin: number; xmin: number; ymax: number; xmax: number } }>;
+      p3?: Array<{ a: string; b?: number[] }>;
     };
 
     const normalizeP1 = (v: string | null | undefined) => {
@@ -267,31 +177,30 @@ export async function POST(req: NextRequest) {
     };
 
     const extraction: StudentExtraction = {
-      studentName: parsed.studentName?.trim() || "Chưa rõ tên",
-      examCode: parsed.examCode?.trim() || "",
+      studentName: parsed.n?.trim() || "Chưa rõ tên",
+      examCode: parsed.c?.trim() || "",
       part1: Array.from({ length: 18 }, (_, i) => {
-        const found = parsed.part1?.find((q) => q.question === i + 1) ?? parsed.part1?.[i];
+        const found = parsed.p1?.[i];
         return {
-          answer: normalizeP1(found?.answer),
-          box: found?.box,
+          answer: normalizeP1(found?.a),
+          box: toBox(found?.b),
         };
       }),
       part2: Array.from({ length: 4 }, (_, i) => {
-        const found = parsed.part2?.find((q) => q.question === i + 1) ?? parsed.part2?.[i];
+        const found = parsed.p2?.[i];
         return {
           a: normalizeP2(found?.a),
           b: normalizeP2(found?.b),
           c: normalizeP2(found?.c),
           d: normalizeP2(found?.d),
-          box: found?.box,
-          subBoxes: found?.subBoxes,
+          box: toBox(found?.box),
         };
       }),
       part3: Array.from({ length: 6 }, (_, i) => {
-        const found = parsed.part3?.find((q) => q.question === i + 1) ?? parsed.part3?.[i];
+        const found = parsed.p3?.[i];
         return {
-          answer: (found?.answer ?? "").trim(),
-          box: found?.box,
+          answer: (found?.a ?? "").trim(),
+          box: toBox(found?.b),
         };
       }),
     };

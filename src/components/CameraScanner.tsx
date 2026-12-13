@@ -230,8 +230,8 @@ export default function CameraScanner({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0);
-    const raw = canvas.toDataURL("image/jpeg", 0.9);
-    const compressed = await compressImageDataUrl(raw, 1400, 0.85);
+    const raw = canvas.toDataURL("image/jpeg", 0.85);
+    const compressed = await compressImageDataUrl(raw, 1024, 0.78);
     analyzeImageDataUrl(compressed);
   };
 
@@ -243,7 +243,7 @@ export default function CameraScanner({
     try {
       setErrorMsg(null);
       setAnalyzing(true);
-      const compressed = await compressImageFile(file, 1400, 0.85);
+      const compressed = await compressImageFile(file, 1024, 0.78);
       await analyzeImageDataUrl(compressed);
     } catch {
       setAnalyzing(false);
