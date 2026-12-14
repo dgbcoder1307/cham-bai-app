@@ -126,12 +126,12 @@ export default function HomePage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo.jpg"
-              alt="B-Checker Logo"
+              alt="checker Logo"
               className="h-9 w-9 rounded-xl border border-slate-200 object-cover shadow-xs"
             />
             <div>
               <h1 className="text-sm font-extrabold tracking-tight text-slate-900">
-                B-Checker
+                checker
               </h1>
               <p className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
                 {cloudActive ? (

@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "B-Checker - Chấm Bài Trắc Nghiệm",
+  title: "checker - Chấm Bài Trắc Nghiệm",
   description:
-    "Ứng dụng chụp và chấm bài kiểm tra trắc nghiệm B-Checker trên điện thoại, bôi đỏ câu sai, lưu kho đám mây 7 ngày.",
+    "Ứng dụng chụp và chấm bài kiểm tra trắc nghiệm checker trên điện thoại, bôi đỏ câu sai, lưu kho đám mây 7 ngày.",
   manifest: "/manifest.json",
   icons: {
     icon: "/logo.jpg",
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "B-Checker",
+    title: "checker",
   },
 };
 

@@ -1,6 +1,6 @@
 {
-  "name": "B-Checker - Chấm Bài Trắc Nghiệm",
-  "short_name": "B-Checker",
+  "name": "checker - Chấm Bài Trắc Nghiệm",
+  "short_name": "checker",
   "description": "Chụp ảnh chấm bài kiểm tra trắc nghiệm 3 phần, xem song song bản gốc và bài đã chấm",
   "start_url": "/",
   "display": "standalone",

@@ -130,7 +130,7 @@ export default function SettingsModal({
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Cài đặt B-Checker & Đồng bộ
+              Cài đặt checker & Đồng bộ
             </h2>
             <p className="text-xs text-slate-500">
               Cấu hình một lần, lưu bảo mật ngay trên trình duyệt
