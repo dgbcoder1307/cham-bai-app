@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calendar, Users, FileCheck2, X } from "lucide-react";
+import { Calendar, Users, FileCheck2, FileSpreadsheet, X } from "lucide-react";
 import { AnswerKey, GradingSession } from "@/types/exam";
-import { getRecentSessions } from "@/lib/storage";
+import { getAppSettings, getRecentSessions } from "@/lib/storage";
+import { fetchSheetStructure } from "@/lib/sheetsSync";
 
 interface SessionModalProps {
   isOpen: boolean;
@@ -29,14 +30,29 @@ export default function SessionModal({
   const [answerKeyId, setAnswerKeyId] = useState(
     initialSession?.answerKeyId || answerKeys[0]?.id || ""
   );
+  const [sheetColumn, setSheetColumn] = useState(
+    initialSession?.sheetColumn || ""
+  );
+  const [sheetColumns, setSheetColumns] = useState<string[]>([]);
 
   const [recentSessions, setRecentSessions] = useState<GradingSession[]>([]);
 
   useEffect(() => {
+    if (!isOpen) return;
     const id = requestAnimationFrame(() => {
       setRecentSessions(getRecentSessions());
       if (!date) {
         setDate(new Date().toISOString().slice(0, 10));
+      }
+      const settings = getAppSettings();
+      if (settings.googleSheetWebhookUrl) {
+        fetchSheetStructure(settings.googleSheetWebhookUrl)
+          .then((res) => {
+            if (res.ok && res.columns) {
+              setSheetColumns(res.columns.map((c) => c.name));
+            }
+          })
+          .catch(() => {});
       }
     });
     return () => cancelAnimationFrame(id);
@@ -61,6 +77,7 @@ export default function SessionModal({
       className: trimmed,
       date,
       answerKeyId: selectedKeyId,
+      sheetColumn: sheetColumn.trim() || undefined,
       createdAt: new Date().toISOString(),
     });
   };
@@ -155,6 +172,39 @@ export default function SessionModal({
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* Cột điểm trên Google Sheet (tùy chọn) */}
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+              Cột điểm trên Sheet (Tùy chọn)
+            </label>
+            <input
+              type="text"
+              value={sheetColumn}
+              onChange={(e) => setSheetColumn(e.target.value)}
+              placeholder="VD: CKI - S2, TEST 3-7 (trống = tên bộ đáp án)"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+            />
+            {sheetColumns.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {sheetColumns.map((col) => (
+                  <button
+                    key={col}
+                    type="button"
+                    onClick={() => setSheetColumn(col)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                      sheetColumn === col
+                        ? "bg-emerald-600 text-white"
+                        : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    }`}
+                  >
+                    {col}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <button

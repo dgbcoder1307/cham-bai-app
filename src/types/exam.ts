@@ -108,6 +108,7 @@ export interface GradingSession {
   className: string;
   date: string; // YYYY-MM-DD
   answerKeyId: string;
+  sheetColumn?: string; // Cột điểm trên Google Sheet (VD: "CKI - S2")
   createdAt: string;
 }
 
@@ -124,6 +125,9 @@ export interface GradedPaper {
   originalImageDataUrl?: string; // Clean original photo for side-by-side comparison
   extraction: StudentExtraction;
   grade: GradeResult;
+  sheetColumn?: string;
+  sheetSyncStatus?: "synced" | "unmatched" | "error";
+  sheetSyncMessage?: string;
   createdAt: string;
   expiresAt: string; // createdAt + 7 days
 }

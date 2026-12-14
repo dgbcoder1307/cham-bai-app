@@ -37,6 +37,7 @@ import {
   getAppSettings,
   SEVEN_DAYS_MS,
 } from "@/lib/storage";
+import { syncPaperToSheet } from "@/lib/sheetsSync";
 import GradedSheetOverlay, {
   renderAnnotatedImageDataUrl,
 } from "./GradedSheetOverlay";
@@ -281,9 +282,20 @@ export default function CameraScanner({
             originalImageDataUrl: next.imageDataUrl,
             extraction: ext,
             grade: curGrade,
+            sheetColumn: curSession.sheetColumn,
             createdAt: now.toISOString(),
             expiresAt: expires.toISOString(),
           };
+
+          const settings = getAppSettings();
+          if (settings.googleSheetWebhookUrl && settings.autoSyncSheet !== false) {
+            const syncRes = await syncPaperToSheet(paper);
+            paper.sheetSyncStatus = syncRes.status;
+            paper.sheetSyncMessage = syncRes.message;
+            if (syncRes.matchedName) {
+              paper.studentName = syncRes.matchedName;
+            }
+          }
 
           await saveFn(paper);
           updateQueueItem(next.id, {
@@ -449,13 +461,29 @@ export default function CameraScanner({
         originalImageDataUrl: capturedImage,
         extraction,
         grade,
+        sheetColumn: session.sheetColumn,
         createdAt: now.toISOString(),
         expiresAt: expires.toISOString(),
       };
 
+      const settings = getAppSettings();
+      let sheetSuffix = "";
+      if (settings.googleSheetWebhookUrl && settings.autoSyncSheet !== false) {
+        const syncRes = await syncPaperToSheet(paper);
+        paper.sheetSyncStatus = syncRes.status;
+        paper.sheetSyncMessage = syncRes.message;
+        if (syncRes.matchedName) {
+          paper.studentName = syncRes.matchedName;
+        }
+        sheetSuffix =
+          syncRes.status === "synced"
+            ? " • Đã cập nhật Sheet"
+            : " • Đã ghi vào B-Checker Log";
+      }
+
       await onPaperSaved(paper);
       setSavedToast(
-        `Đã lưu bài ${paper.studentName} (${formatScoreVN(grade.totalScore)} đ)`
+        `Đã lưu bài ${paper.studentName} (${formatScoreVN(grade.totalScore)} đ)${sheetSuffix}`
       );
       setTimeout(() => setSavedToast(null), 3000);
       handleReset();
@@ -1134,9 +1162,19 @@ export default function CameraScanner({
                       <div className="truncate font-bold text-slate-900">
                         {item.paper.studentName}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-700">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-700">
                         <CheckCircle2 className="h-3 w-3" />
                         Đã lưu kho 7 ngày
+                        {item.paper.sheetSyncStatus === "synced" && (
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Đã lên Sheet
+                          </span>
+                        )}
+                        {item.paper.sheetSyncStatus === "unmatched" && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            Ghi Log Sheet
+                          </span>
+                        )}
                         {item.elapsedMs
                           ? ` • ${(item.elapsedMs / 1000).toFixed(1)}s`
                           : ""}

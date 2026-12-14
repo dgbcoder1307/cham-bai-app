@@ -13,6 +13,8 @@ export interface AppSettings {
   geminiApiKey: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
+  googleSheetWebhookUrl?: string;
+  autoSyncSheet?: boolean;
 }
 
 export function getAppSettings(): AppSettings {
@@ -20,7 +22,13 @@ export function getAppSettings(): AppSettings {
   const envAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
   if (typeof window === "undefined") {
-    return { geminiApiKey: "", supabaseUrl: envUrl, supabaseAnonKey: envAnon };
+    return {
+      geminiApiKey: "",
+      supabaseUrl: envUrl,
+      supabaseAnonKey: envAnon,
+      googleSheetWebhookUrl: "",
+      autoSyncSheet: true,
+    };
   }
 
   try {
@@ -30,9 +38,17 @@ export function getAppSettings(): AppSettings {
       geminiApiKey: parsed.geminiApiKey || "",
       supabaseUrl: parsed.supabaseUrl || envUrl,
       supabaseAnonKey: parsed.supabaseAnonKey || envAnon,
+      googleSheetWebhookUrl: parsed.googleSheetWebhookUrl || "",
+      autoSyncSheet: parsed.autoSyncSheet ?? true,
     };
   } catch {
-    return { geminiApiKey: "", supabaseUrl: envUrl, supabaseAnonKey: envAnon };
+    return {
+      geminiApiKey: "",
+      supabaseUrl: envUrl,
+      supabaseAnonKey: envAnon,
+      googleSheetWebhookUrl: "",
+      autoSyncSheet: true,
+    };
   }
 }
 

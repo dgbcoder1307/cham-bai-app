@@ -1,8 +1,20 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { KeyRound, Cloud, Check, X, ExternalLink } from "lucide-react";
+import {
+  KeyRound,
+  Cloud,
+  Check,
+  X,
+  ExternalLink,
+  FileSpreadsheet,
+  Copy,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { getAppSettings, saveAppSettings } from "@/lib/storage";
+import { fetchSheetStructure } from "@/lib/sheetsSync";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -18,7 +30,17 @@ export default function SettingsModal({
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [supabaseUrl, setSupabaseUrl] = useState("");
   const [supabaseAnonKey, setSupabaseAnonKey] = useState("");
+  const [googleSheetWebhookUrl, setGoogleSheetWebhookUrl] = useState("");
+  const [autoSyncSheet, setAutoSyncSheet] = useState(true);
   const [savedFlag, setSavedFlag] = useState(false);
+
+  const [testingSheet, setTestingSheet] = useState(false);
+  const [sheetTestMsg, setSheetTestMsg] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -27,11 +49,63 @@ export default function SettingsModal({
       setGeminiApiKey(current.geminiApiKey);
       setSupabaseUrl(current.supabaseUrl);
       setSupabaseAnonKey(current.supabaseAnonKey);
+      setGoogleSheetWebhookUrl(current.googleSheetWebhookUrl || "");
+      setAutoSyncSheet(current.autoSyncSheet ?? true);
+      setSheetTestMsg(null);
     });
     return () => cancelAnimationFrame(id);
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const handleTestSheet = async () => {
+    const url = googleSheetWebhookUrl.trim();
+    if (!url) {
+      setSheetTestMsg({
+        ok: false,
+        text: "Vui lòng dán URL Web App từ Google Apps Script trước.",
+      });
+      return;
+    }
+    setTestingSheet(true);
+    setSheetTestMsg(null);
+    try {
+      const res = await fetchSheetStructure(url);
+      if (res.ok) {
+        const colNames = (res.columns || []).map((c) => c.name).join(", ");
+        setSheetTestMsg({
+          ok: true,
+          text: `Kết nối thành công "${res.spreadsheetTitle || "Sheet"}" (${
+            res.students?.length || 0
+          } học sinh • Cột: ${colNames || "chưa có"}).`,
+        });
+      } else {
+        setSheetTestMsg({
+          ok: false,
+          text: res.error || "Không kết nối được tới Google Sheet.",
+        });
+      }
+    } catch {
+      setSheetTestMsg({
+        ok: false,
+        text: "Lỗi mạng khi kiểm tra kết nối Google Sheet.",
+      });
+    } finally {
+      setTestingSheet(false);
+    }
+  };
+
+  const handleCopyScript = async () => {
+    try {
+      const res = await fetch("/google-apps-script.gs");
+      const code = await res.text();
+      await navigator.clipboard.writeText(code);
+      setCopiedScript(true);
+      setTimeout(() => setCopiedScript(false), 2500);
+    } catch {
+      setShowGuide(true);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +113,8 @@ export default function SettingsModal({
       geminiApiKey: geminiApiKey.trim(),
       supabaseUrl: supabaseUrl.trim(),
       supabaseAnonKey: supabaseAnonKey.trim(),
+      googleSheetWebhookUrl: googleSheetWebhookUrl.trim(),
+      autoSyncSheet,
     });
     setSavedFlag(true);
     setTimeout(() => {
@@ -54,7 +130,7 @@ export default function SettingsModal({
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Cài đặt AI & Đồng bộ Cloud
+              Cài đặt B-Checker & Đồng bộ
             </h2>
             <p className="text-xs text-slate-500">
               Cấu hình một lần, lưu bảo mật ngay trên trình duyệt
@@ -71,12 +147,128 @@ export default function SettingsModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Google Sheet Checker Auto-Sync */}
+          <div className="space-y-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                Tự động cập nhật Google Sheet (Checker)
+              </div>
+              <a
+                href="https://docs.google.com/spreadsheets/d/1xT0UpVQD4TUA2ZCUsdSNHRY-_KWFffIASxQMoM5Y6bU/edit"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"
+              >
+                Mở Sheet
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+
+            <p className="text-xs leading-relaxed text-slate-600">
+              Dán URL Web App (Google Apps Script) của file{" "}
+              <strong>Checker</strong> để mỗi khi chấm xong, điểm tự động điền
+              vào đúng dòng học sinh và lưu thêm nhật ký kiểm tra ở tab{" "}
+              <code>B-Checker Log</code>.
+            </p>
+
+            <input
+              type="url"
+              value={googleSheetWebhookUrl}
+              onChange={(e) => setGoogleSheetWebhookUrl(e.target.value)}
+              placeholder="https://script.google.com/macros/s/.../exec"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-emerald-500"
+            />
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={autoSyncSheet}
+                onChange={(e) => setAutoSyncSheet(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+              />
+              Tự động đẩy điểm lên Sheet ngay khi lưu / chấm hàng loạt
+            </label>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleTestSheet}
+                disabled={testingSheet}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs disabled:opacity-50"
+              >
+                {testingSheet ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+                Kiểm tra kết nối
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyScript}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-700"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {copiedScript ? "Đã copy Script!" : "Copy Apps Script"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowGuide(!showGuide)}
+                className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white"
+              >
+                {showGuide ? "Ẩn hướng dẫn" : "Cách lấy URL?"}
+              </button>
+            </div>
+
+            {sheetTestMsg && (
+              <div
+                className={`flex items-start gap-1.5 rounded-xl p-2 text-xs font-medium ${
+                  sheetTestMsg.ok
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-rose-100 text-rose-700"
+                }`}
+              >
+                {sheetTestMsg.ok ? (
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{sheetTestMsg.text}</span>
+              </div>
+            )}
+
+            {showGuide && (
+              <ol className="list-decimal space-y-1 rounded-xl border border-emerald-200 bg-white p-3 pl-6 text-[11px] leading-relaxed text-slate-600">
+                <li>
+                  Mở file Sheet <strong>Checker</strong> → chọn{" "}
+                  <strong>Tiện ích mở rộng → Apps Script</strong>.
+                </li>
+                <li>
+                  Bấm nút <strong>Copy Apps Script</strong> ở trên rồi dán đè
+                  vào trình soạn thảo, bấm Lưu.
+                </li>
+                <li>
+                  Chọn <strong>Triển khai → Triển khai mới → Ứng dụng web</strong>
+                  , mục <em>Ai cũng có quyền truy cập</em> chọn{" "}
+                  <strong>Bất kỳ ai (Anyone)</strong>.
+                </li>
+                <li>
+                  Copy đường dẫn <code>.../exec</code> dán vào ô phía trên và
+                  bấm Lưu cài đặt.
+                </li>
+              </ol>
+            )}
+          </div>
+
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
             <label className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-slate-800">
               <KeyRound className="h-4 w-4 text-blue-600" />
               Gemini API Key (Tùy chọn ghi đè)
             </label>
-            <p className="mb-2 text-xs text-emerald-700 font-medium">
+            <p className="mb-2 text-xs font-medium text-emerald-700">
               Web đã tích hợp sẵn API Key chung trên hệ thống. Bạn chỉ cần điền ô này nếu muốn dùng key riêng khác.
             </p>
             <input
