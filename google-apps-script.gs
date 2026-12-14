@@ -1,6 +1,6 @@
 /**
- * B-Checker Google Apps Script — Dán vào file Google Sheet "Checker"
- * (Tiện ích mở rộng -> Apps Script -> Dán code -> Triển khai -> Ứng dụng web -> Ai cũng có quyền truy cập)
+ * checker Google Apps Script — Dán vào file Google Sheet "Checker"
+ * (Tiện ích mở rộng -> Apps Script -> Dán code -> Triển khai -> Ứng dụng web -> Bất kỳ ai)
  */
 
 function normalizeVN_(str) {
@@ -41,8 +41,9 @@ function levenshtein_(a, b) {
 
 function getMainSheet_(ss) {
   var sheets = ss.getSheets();
+  var skip = { "B-Checker Log": true, "B-Checker Sync": true };
   for (var i = 0; i < sheets.length; i++) {
-    if (sheets[i].getName() !== "B-Checker Log") {
+    if (!skip[sheets[i].getName()]) {
       return sheets[i];
     }
   }
@@ -114,9 +115,94 @@ function appendLog_(ss, rowData) {
   logSheet.appendRow(rowData);
 }
 
+function getOrCreateSyncSheet_(ss) {
+  var s = ss.getSheetByName("B-Checker Sync");
+  if (!s) {
+    s = ss.insertSheet("B-Checker Sync");
+    s.appendRow(["type", "id", "updatedAt", "payload"]);
+    s.getRange(1, 1, 1, 4).setFontWeight("bold");
+    s.hideSheet();
+  }
+  return s;
+}
+
+function ensureColumn_(sheet, data, targetColName, examDate) {
+  for (var i = 0; i < data.columns.length; i++) {
+    if (normalizeVN_(data.columns[i].name) === normalizeVN_(targetColName)) {
+      return data.columns[i].colIndex;
+    }
+  }
+  var colIndex = Math.max(6, sheet.getLastColumn() + 1);
+  sheet.getRange(2, colIndex).setValue(targetColName).setFontWeight("bold");
+  if (examDate) {
+    sheet.getRange(3, colIndex).setValue(examDate);
+  }
+  return colIndex;
+}
+
+function findStudentMatch_(students, inputName, className) {
+  var normInput = normalizeVN_(inputName);
+  var asciiInput = stripAccents_(inputName);
+  var inputClass = normalizeVN_(className || "");
+
+  var pool = students;
+  if (inputClass) {
+    var classPool = students.filter(function (s) {
+      var sc = normalizeVN_(s.className);
+      return sc === inputClass || sc.indexOf(inputClass) === 0 || inputClass.indexOf(sc) === 0;
+    });
+    if (classPool.length > 0) pool = classPool;
+  }
+
+  for (var i = 0; i < pool.length; i++) {
+    if (normalizeVN_(pool[i].fullName) === normInput) return pool[i];
+  }
+  for (var i = 0; i < pool.length; i++) {
+    if (stripAccents_(pool[i].fullName) === asciiInput) return pool[i];
+  }
+  if (asciiInput.length >= 5) {
+    var bestDist = 99;
+    var bestCandidate = null;
+    for (var i = 0; i < pool.length; i++) {
+      var d = levenshtein_(asciiInput, stripAccents_(pool[i].fullName));
+      if (d < bestDist) {
+        bestDist = d;
+        bestCandidate = pool[i];
+      }
+    }
+    if (bestCandidate && bestDist <= 2) return bestCandidate;
+  }
+  return null;
+}
+
 function doGet(e) {
   try {
+    var action = (e && e.parameter && e.parameter.action) || "structure";
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (action === "loadSync") {
+      var syncSheet = getOrCreateSyncSheet_(ss);
+      var lastRow = syncSheet.getLastRow();
+      var keys = [];
+      var papers = [];
+      if (lastRow >= 2) {
+        var rows = syncSheet.getRange(2, 1, lastRow - 1, 4).getValues();
+        for (var i = 0; i < rows.length; i++) {
+          var t = String(rows[i][0] || "");
+          var raw = String(rows[i][3] || "");
+          if (!raw) continue;
+          try {
+            var parsed = JSON.parse(raw);
+            if (t === "key") keys.push(parsed);
+            else if (t === "paper") papers.push(parsed);
+          } catch (ignore) {}
+        }
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, keys: keys, papers: papers })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     var sheet = getMainSheet_(ss);
     var data = readSheetStructure_(sheet);
     return ContentService.createTextOutput(
@@ -139,77 +225,96 @@ function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents || "{}");
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // Lưu / xóa dữ liệu đồng bộ giữa PC và điện thoại
+    if (body.action === "upsertSync" || body.action === "deleteSync") {
+      var syncSheet = getOrCreateSyncSheet_(ss);
+      var lastRow = syncSheet.getLastRow();
+      var type = String(body.type || "paper");
+      var id = String(body.id || "");
+      var foundRow = -1;
+      if (lastRow >= 2) {
+        var ids = syncSheet.getRange(2, 1, lastRow - 1, 2).getValues();
+        for (var i = 0; i < ids.length; i++) {
+          if (String(ids[i][0]) === type && String(ids[i][1]) === id) {
+            foundRow = i + 2;
+            break;
+          }
+        }
+      }
+      if (body.action === "deleteSync") {
+        if (foundRow !== -1) syncSheet.deleteRow(foundRow);
+        return ContentService.createTextOutput(
+          JSON.stringify({ ok: true })
+        ).setMimeType(ContentService.MimeType.JSON);
+      }
+      var nowIso = new Date().toISOString();
+      var payloadStr = JSON.stringify(body.payload || {});
+      if (foundRow !== -1) {
+        syncSheet.getRange(foundRow, 3, 1, 2).setValues([[nowIso, payloadStr]]);
+      } else {
+        syncSheet.appendRow([type, id, nowIso, payloadStr]);
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     var sheet = getMainSheet_(ss);
     var data = readSheetStructure_(sheet);
-
     var targetColName = String(body.columnName || body.examDate || "B-Checker").trim();
-    var colIndex = -1;
-    for (var i = 0; i < data.columns.length; i++) {
-      if (normalizeVN_(data.columns[i].name) === normalizeVN_(targetColName)) {
-        colIndex = data.columns[i].colIndex;
-        break;
-      }
-    }
-
-    // Nếu chưa có cột bài thi này -> tự tạo cột mới ở cuối hàng 2
-    if (colIndex === -1) {
-      colIndex = Math.max(6, sheet.getLastColumn() + 1);
-      sheet.getRange(2, colIndex).setValue(targetColName).setFontWeight("bold");
-      if (body.examDate) {
-        sheet.getRange(3, colIndex).setValue(body.examDate);
-      }
-    }
-
-    var inputName = String(body.studentName || "").trim();
-    var inputClass = normalizeVN_(body.className || "");
-    var normInput = normalizeVN_(inputName);
-    var asciiInput = stripAccents_(inputName);
-
-    // Lọc ưu tiên học sinh cùng lớp nếu khớp tên lớp (VD: 10L1)
-    var pool = data.students;
-    if (inputClass) {
-      var classPool = data.students.filter(function (s) {
-        var sc = normalizeVN_(s.className);
-        return sc === inputClass || sc.indexOf(inputClass) === 0 || inputClass.indexOf(sc) === 0;
-      });
-      if (classPool.length > 0) pool = classPool;
-    }
-
-    var matched = null;
-    // 1. Khớp chính xác có dấu
-    for (var i = 0; i < pool.length; i++) {
-      if (normalizeVN_(pool[i].fullName) === normInput) {
-        matched = pool[i];
-        break;
-      }
-    }
-    // 2. Khớp không dấu
-    if (!matched) {
-      for (var i = 0; i < pool.length; i++) {
-        if (stripAccents_(pool[i].fullName) === asciiInput) {
-          matched = pool[i];
-          break;
-        }
-      }
-    }
-    // 3. Khớp gần đúng (sai lệch <= 2 ký tự do đọc chữ viết tay)
-    if (!matched && asciiInput.length >= 5) {
-      var bestDist = 99;
-      var bestCandidate = null;
-      for (var i = 0; i < pool.length; i++) {
-        var d = levenshtein_(asciiInput, stripAccents_(pool[i].fullName));
-        if (d < bestDist) {
-          bestDist = d;
-          bestCandidate = pool[i];
-        }
-      }
-      if (bestCandidate && bestDist <= 2) {
-        matched = bestCandidate;
-      }
-    }
-
-    var scoreVal = Number(body.score);
+    var colIndex = ensureColumn_(sheet, data, targetColName, body.examDate);
     var nowStr = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd HH:mm:ss");
+
+    // Batch update (đã được AI + người dùng xác nhận)
+    if (body.action === "batchUpdate" && Array.isArray(body.updates)) {
+      var results = [];
+      for (var k = 0; k < body.updates.length; k++) {
+        var u = body.updates[k];
+        var scoreVal = Number(u.score);
+        var rowNum = Number(u.row);
+        if (rowNum >= 3) {
+          sheet.getRange(rowNum, colIndex).setValue(scoreVal);
+          appendLog_(ss, [
+            nowStr,
+            u.className || "",
+            u.studentName || "",
+            (u.matchedName || "") + " (Hàng " + rowNum + ")",
+            targetColName,
+            scoreVal,
+            u.part1Score || 0,
+            u.part2Score || 0,
+            u.part3Score || 0,
+            u.examCode || "",
+            "Đã cập nhật (AI)",
+          ]);
+          results.push({ id: u.id, matched: true, matchedName: u.matchedName, row: rowNum });
+        } else {
+          appendLog_(ss, [
+            nowStr,
+            u.className || "",
+            u.studentName || "",
+            "KHÔNG TÌM THẤY",
+            targetColName,
+            scoreVal,
+            u.part1Score || 0,
+            u.part2Score || 0,
+            u.part3Score || 0,
+            u.examCode || "",
+            "Chưa khớp tên - cần check tay",
+          ]);
+          results.push({ id: u.id, matched: false });
+        }
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, columnName: targetColName, colIndex: colIndex, results: results })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // Single update
+    var inputName = String(body.studentName || "").trim();
+    var matched = findStudentMatch_(data.students, inputName, body.className || "");
+    var scoreVal = Number(body.score);
 
     if (matched) {
       sheet.getRange(matched.row, colIndex).setValue(scoreVal);

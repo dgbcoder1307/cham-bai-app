@@ -9,14 +9,13 @@ import {
   ChevronLeft,
   Cloud,
   HardDrive,
-  FileSpreadsheet,
-  Loader2,
+  Sparkles,
 } from "lucide-react";
 import { GradedPaper } from "@/types/exam";
 import { formatScoreVN } from "@/lib/grading";
-import { getAppSettings, getRemainingDays, isCloudEnabled, saveGradedPaper } from "@/lib/storage";
-import { syncPaperToSheet } from "@/lib/sheetsSync";
+import { getAppSettings, getRemainingDays, getSyncMode } from "@/lib/storage";
 import GradedSheetOverlay from "./GradedSheetOverlay";
+import SheetSyncModal from "./SheetSyncModal";
 
 interface ArchiveViewProps {
   papers: GradedPaper[];
@@ -34,15 +33,14 @@ export default function ArchiveView({
   const [selectedClass, setSelectedClass] = useState<string>("ALL");
   const [selectedDate, setSelectedDate] = useState<string>("ALL");
   const [viewingPaper, setViewingPaper] = useState<GradedPaper | null>(null);
-  const [cloudOn, setCloudOn] = useState(false);
+  const [syncMode, setSyncMode] = useState<"supabase" | "sheet" | "local">("local");
   const [sheetOn, setSheetOn] = useState(false);
-  const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [batchSyncing, setBatchSyncing] = useState(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
+  const [sheetModalPapers, setSheetModalPapers] = useState<GradedPaper[] | null>(null);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      setCloudOn(isCloudEnabled());
+      setSyncMode(getSyncMode());
       setSheetOn(Boolean(getAppSettings().googleSheetWebhookUrl));
     });
     return () => cancelAnimationFrame(id);
@@ -67,56 +65,10 @@ export default function ArchiveView({
     });
   }, [papers, selectedClass, selectedDate]);
 
-  const handleSyncOne = async (paper: GradedPaper) => {
-    setSyncingId(paper.id);
-    try {
-      const res = await syncPaperToSheet(paper);
-      const updated: GradedPaper = {
-        ...paper,
-        studentName: res.matchedName || paper.studentName,
-        sheetSyncStatus: res.status,
-        sheetSyncMessage: res.message,
-      };
-      await saveGradedPaper(updated);
-      setViewingPaper(updated);
-      setSyncToast(res.message);
-      await onRefresh();
-    } finally {
-      setSyncingId(null);
-      setTimeout(() => setSyncToast(null), 4000);
-    }
-  };
-
-  const handleSyncFiltered = async () => {
-    if (filtered.length === 0) return;
-    setBatchSyncing(true);
-    let synced = 0;
-    let unmatched = 0;
-    let failed = 0;
-    try {
-      for (const p of filtered) {
-        const res = await syncPaperToSheet(p);
-        const updated: GradedPaper = {
-          ...p,
-          studentName: res.matchedName || p.studentName,
-          sheetSyncStatus: res.status,
-          sheetSyncMessage: res.message,
-        };
-        await saveGradedPaper(updated);
-        if (res.status === "synced") synced++;
-        else if (res.status === "unmatched") unmatched++;
-        else failed++;
-      }
-      setSyncToast(
-        `Đã đẩy ${filtered.length} bài lên Sheet: ${synced} khớp tên, ${unmatched} ghi Log${
-          failed > 0 ? `, ${failed} lỗi` : ""
-        }.`
-      );
-      await onRefresh();
-    } finally {
-      setBatchSyncing(false);
-      setTimeout(() => setSyncToast(null), 5000);
-    }
+  const handleSheetModalCompleted = async (summary: string) => {
+    setSyncToast(summary);
+    await onRefresh();
+    setTimeout(() => setSyncToast(null), 5000);
   };
 
   const exportCsv = () => {
@@ -213,20 +165,22 @@ export default function ArchiveView({
         {sheetOn && (
           <button
             type="button"
-            disabled={syncingId === viewingPaper.id}
-            onClick={() => handleSyncOne(viewingPaper)}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 py-3 text-sm font-bold text-emerald-700 disabled:opacity-50"
+            onClick={() => setSheetModalPapers([viewingPaper])}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 py-3 text-sm font-bold text-emerald-700"
           >
-            {syncingId === viewingPaper.id ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <FileSpreadsheet className="h-4 w-4" />
-            )}
+            <Sparkles className="h-4 w-4" />
             {viewingPaper.sheetSyncStatus === "synced"
-              ? "Cập nhật lại điểm lên Sheet"
-              : "Đẩy điểm lên Google Sheet"}
+              ? "AI cập nhật lại điểm lên Sheet"
+              : "AI đẩy điểm lên Google Sheet"}
           </button>
         )}
+
+        <SheetSyncModal
+          isOpen={Boolean(sheetModalPapers)}
+          papers={sheetModalPapers || []}
+          onClose={() => setSheetModalPapers(null)}
+          onCompleted={handleSheetModalCompleted}
+        />
 
         <button
           type="button"
@@ -249,15 +203,20 @@ export default function ArchiveView({
         <div>
           <h2 className="text-lg font-bold text-slate-900">Kho Lưu Tạm 7 Ngày</h2>
           <p className="flex items-center gap-1 text-xs text-slate-500">
-            {cloudOn ? (
+            {syncMode === "supabase" ? (
               <>
                 <Cloud className="h-3.5 w-3.5 text-emerald-600" />
-                Đang đồng bộ Cloud • Tự động xóa sau 7 ngày
+                Đang đồng bộ Cloud Supabase • Tự xóa sau 7 ngày
+              </>
+            ) : syncMode === "sheet" ? (
+              <>
+                <Cloud className="h-3.5 w-3.5 text-blue-600" />
+                Đang đồng bộ PC ↔ ĐT qua Google Sheet
               </>
             ) : (
               <>
                 <HardDrive className="h-3.5 w-3.5 text-amber-600" />
-                Lưu trên máy này • Tự động xóa sau 7 ngày
+                Chỉ lưu trên máy này • Bật Sheet/Supabase để đồng bộ
               </>
             )}
           </p>
@@ -273,16 +232,11 @@ export default function ArchiveView({
           {filtered.length > 0 && sheetOn && (
             <button
               type="button"
-              disabled={batchSyncing}
-              onClick={handleSyncFiltered}
-              className="flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50"
+              onClick={() => setSheetModalPapers(filtered)}
+              className="flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs"
             >
-              {batchSyncing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-              )}
-              Đẩy Sheet
+              <Sparkles className="h-3.5 w-3.5" />
+              AI Đẩy Sheet
             </button>
           )}
           {filtered.length > 0 && (
@@ -387,6 +341,13 @@ export default function ArchiveView({
           })}
         </div>
       )}
+
+      <SheetSyncModal
+        isOpen={Boolean(sheetModalPapers)}
+        papers={sheetModalPapers || []}
+        onClose={() => setSheetModalPapers(null)}
+        onCompleted={handleSheetModalCompleted}
+      />
     </div>
   );
 }

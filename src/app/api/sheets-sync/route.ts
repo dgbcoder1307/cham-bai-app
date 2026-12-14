@@ -10,22 +10,27 @@ function getWebhookUrl(req: NextRequest, bodyUrl?: string): string {
 }
 
 export async function GET(req: NextRequest) {
-  const url =
+  const baseUrl =
     req.nextUrl.searchParams.get("webhookUrl")?.trim() ||
     getWebhookUrl(req);
+  const action = req.nextUrl.searchParams.get("action")?.trim() || "";
 
-  if (!url) {
+  if (!baseUrl) {
     return NextResponse.json(
       { ok: false, error: "Chưa cấu hình Google Apps Script Webhook URL." },
       { status: 400 }
     );
   }
 
+  const targetUrl = action
+    ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}action=${encodeURIComponent(action)}`
+    : baseUrl;
+
   try {
-    const res = await fetch(url, {
+    const res = await fetch(targetUrl, {
       method: "GET",
       redirect: "follow",
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(12000),
     });
     const text = await res.text();
     try {
@@ -36,7 +41,7 @@ export async function GET(req: NextRequest) {
         {
           ok: false,
           error:
-            "URL trả về không phải JSON hợp lệ (hãy kiểm tra lại quyền truy cập Web App là 'Ai cũng có quyền').",
+            "URL trả về không phải JSON hợp lệ (hãy kiểm tra lại quyền truy cập Web App là 'Bất kỳ ai').",
         },
         { status: 502 }
       );
@@ -57,15 +62,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       webhookUrl?: string;
-      studentName?: string;
-      className?: string;
-      examDate?: string;
-      columnName?: string;
-      score?: number;
-      part1Score?: number;
-      part2Score?: number;
-      part3Score?: number;
-      examCode?: string;
+      action?: string;
+      [key: string]: unknown;
     };
 
     const url = getWebhookUrl(req, body.webhookUrl);
@@ -76,22 +74,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const forwardPayload = { ...body };
+    delete forwardPayload.webhookUrl;
+
+    if (!forwardPayload.action) {
+      forwardPayload.studentName = body.studentName || "Chưa rõ tên";
+      forwardPayload.className = body.className || "";
+      forwardPayload.examDate = body.examDate || "";
+      forwardPayload.columnName =
+        body.columnName || body.examDate || "B-Checker";
+      forwardPayload.score = body.score ?? 0;
+      forwardPayload.part1Score = body.part1Score ?? 0;
+      forwardPayload.part2Score = body.part2Score ?? 0;
+      forwardPayload.part3Score = body.part3Score ?? 0;
+      forwardPayload.examCode = body.examCode || "";
+    }
+
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       redirect: "follow",
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        studentName: body.studentName || "Chưa rõ tên",
-        className: body.className || "",
-        examDate: body.examDate || "",
-        columnName: body.columnName || body.examDate || "B-Checker",
-        score: body.score ?? 0,
-        part1Score: body.part1Score ?? 0,
-        part2Score: body.part2Score ?? 0,
-        part3Score: body.part3Score ?? 0,
-        examCode: body.examCode || "",
-      }),
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify(forwardPayload),
     });
 
     const text = await res.text();

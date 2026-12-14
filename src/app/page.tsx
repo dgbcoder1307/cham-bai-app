@@ -5,14 +5,16 @@ import { Camera, FileSpreadsheet, Archive, Settings, Cloud } from "lucide-react"
 import { AnswerKey, GradedPaper, GradingSession } from "@/types/exam";
 import { SAMPLE_ANSWER_KEY } from "@/lib/grading";
 import {
+  applyDeviceSyncFromHash,
   deleteAnswerKey,
   deleteGradedPaper,
-  isCloudEnabled,
+  getSyncMode,
   loadAnswerKeys,
   loadGradedPapers,
   saveAnswerKey,
   saveGradedPaper,
   saveRecentSession,
+  syncSharedSettingsWithSupabase,
 } from "@/lib/storage";
 import SessionModal from "@/components/SessionModal";
 import CameraScanner from "@/components/CameraScanner";
@@ -34,10 +36,11 @@ export default function HomePage() {
   const [session, setSession] = useState<GradingSession | null>(null);
   const [showSessionModal, setShowSessionModal] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
-  const [cloudActive, setCloudActive] = useState(false);
+  const [syncMode, setSyncMode] = useState<"supabase" | "sheet" | "local">("local");
 
   const refreshAll = useCallback(async () => {
-    setCloudActive(isCloudEnabled());
+    await syncSharedSettingsWithSupabase(false);
+    setSyncMode(getSyncMode());
     setLoadingPapers(true);
     try {
       const [loadedKeys, loadedPapers] = await Promise.all([
@@ -58,18 +61,21 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([loadAnswerKeys(), loadGradedPapers()]).then(
-      ([loadedKeys, loadedPapers]) => {
-        if (cancelled) return;
-        setCloudActive(isCloudEnabled());
-        setAnswerKeys(loadedKeys);
-        if (loadedKeys.length > 0) {
-          setActiveKeyId((prev) =>
-            loadedKeys.some((k) => k.id === prev) ? prev : loadedKeys[0].id
-          );
+    applyDeviceSyncFromHash();
+    syncSharedSettingsWithSupabase(false).then(() =>
+      Promise.all([loadAnswerKeys(), loadGradedPapers()]).then(
+        ([loadedKeys, loadedPapers]) => {
+          if (cancelled) return;
+          setSyncMode(getSyncMode());
+          setAnswerKeys(loadedKeys);
+          if (loadedKeys.length > 0) {
+            setActiveKeyId((prev) =>
+              loadedKeys.some((k) => k.id === prev) ? prev : loadedKeys[0].id
+            );
+          }
+          setPapers(loadedPapers);
         }
-        setPapers(loadedPapers);
-      }
+      )
     );
     return () => {
       cancelled = true;
@@ -134,13 +140,24 @@ export default function HomePage() {
                 checker
               </h1>
               <p className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
-                {cloudActive ? (
+                {syncMode === "supabase" ? (
                   <>
                     <Cloud className="h-3 w-3 text-emerald-600" />
-                    Cloud 7 ngày bật
+                    Đã đồng bộ Supabase 7 ngày
+                  </>
+                ) : syncMode === "sheet" ? (
+                  <>
+                    <Cloud className="h-3 w-3 text-blue-600" />
+                    Đồng bộ PC ↔ ĐT qua Sheet
                   </>
                 ) : (
-                  "Lưu tạm 7 ngày"
+                  <button
+                    type="button"
+                    onClick={() => setShowSettings(true)}
+                    className="text-amber-600 underline"
+                  >
+                    Chưa đồng bộ PC ↔ ĐT (Cài đặt)
+                  </button>
                 )}
               </p>
             </div>

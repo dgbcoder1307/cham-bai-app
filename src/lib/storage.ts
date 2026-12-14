@@ -72,6 +72,157 @@ export function isCloudEnabled(): boolean {
   return Boolean(supabaseUrl && supabaseAnonKey);
 }
 
+export function getSyncMode(): "supabase" | "sheet" | "local" {
+  const { supabaseUrl, supabaseAnonKey, googleSheetWebhookUrl } = getAppSettings();
+  if (supabaseUrl && supabaseAnonKey) return "supabase";
+  if (googleSheetWebhookUrl) return "sheet";
+  return "local";
+}
+
+export function buildDeviceSyncUrl(origin: string): string {
+  const s = getAppSettings();
+  const json = JSON.stringify({
+    g: s.geminiApiKey || undefined,
+    u: s.supabaseUrl || undefined,
+    k: s.supabaseAnonKey || undefined,
+    w: s.googleSheetWebhookUrl || undefined,
+    a: s.autoSyncSheet ?? true,
+  });
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return `${origin}/#sync=${encodeURIComponent(b64)}`;
+}
+
+export function applyDeviceSyncFromHash(): boolean {
+  if (typeof window === "undefined") return false;
+  const hash = window.location.hash || "";
+  if (!hash.startsWith("#sync=")) return false;
+  try {
+    const b64 = decodeURIComponent(hash.slice(6));
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(b64)))) as {
+      g?: string;
+      u?: string;
+      k?: string;
+      w?: string;
+      a?: boolean;
+    };
+    const cur = getAppSettings();
+    saveAppSettings({
+      geminiApiKey: parsed.g ?? cur.geminiApiKey,
+      supabaseUrl: parsed.u ?? cur.supabaseUrl,
+      supabaseAnonKey: parsed.k ?? cur.supabaseAnonKey,
+      googleSheetWebhookUrl: parsed.w ?? cur.googleSheetWebhookUrl,
+      autoSyncSheet: parsed.a ?? cur.autoSyncSheet,
+    });
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncSharedSettingsWithSupabase(push = false): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) return;
+  try {
+    const cur = getAppSettings();
+    if (push) {
+      await sb.from("app_config").upsert({
+        key: "shared_settings",
+        value: {
+          googleSheetWebhookUrl: cur.googleSheetWebhookUrl || "",
+          autoSyncSheet: cur.autoSyncSheet ?? true,
+        },
+        updated_at: new Date().toISOString(),
+      });
+    } else if (!cur.googleSheetWebhookUrl) {
+      const { data } = await sb
+        .from("app_config")
+        .select("value")
+        .eq("key", "shared_settings")
+        .maybeSingle();
+      const val = data?.value as
+        | { googleSheetWebhookUrl?: string; autoSyncSheet?: boolean }
+        | undefined;
+      if (val?.googleSheetWebhookUrl) {
+        saveAppSettings({
+          ...cur,
+          googleSheetWebhookUrl: val.googleSheetWebhookUrl,
+          autoSyncSheet: val.autoSyncSheet ?? cur.autoSyncSheet,
+        });
+      }
+    }
+  } catch {
+    // Bảng app_config chưa tạo -> bỏ qua êm
+  }
+}
+
+async function sheetSyncLoadAll(): Promise<{
+  keys: AnswerKey[];
+  papers: GradedPaper[];
+} | null> {
+  const webhookUrl = getAppSettings().googleSheetWebhookUrl?.trim();
+  if (!webhookUrl) return null;
+  try {
+    const res = await fetch(
+      `/api/sheets-sync?webhookUrl=${encodeURIComponent(webhookUrl)}&action=loadSync`,
+      { method: "GET" }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      ok?: boolean;
+      keys?: AnswerKey[];
+      papers?: GradedPaper[];
+    };
+    if (!data.ok) return null;
+    return { keys: data.keys || [], papers: data.papers || [] };
+  } catch {
+    return null;
+  }
+}
+
+async function sheetSyncUpsert(
+  type: "key" | "paper",
+  id: string,
+  payload: unknown
+): Promise<void> {
+  const webhookUrl = getAppSettings().googleSheetWebhookUrl?.trim();
+  if (!webhookUrl) return;
+  try {
+    await fetch("/api/sheets-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        webhookUrl,
+        action: "upsertSync",
+        type,
+        id,
+        payload,
+      }),
+    });
+  } catch {
+    // ignore
+  }
+}
+
+async function sheetSyncDelete(type: "key" | "paper", id: string): Promise<void> {
+  const webhookUrl = getAppSettings().googleSheetWebhookUrl?.trim();
+  if (!webhookUrl) return;
+  try {
+    await fetch("/api/sheets-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        webhookUrl,
+        action: "deleteSync",
+        type,
+        id,
+      }),
+    });
+  } catch {
+    // ignore
+  }
+}
+
 // --- Answer Keys ---
 export async function loadAnswerKeys(): Promise<AnswerKey[]> {
   const sb = getSupabaseClient();
@@ -102,6 +253,18 @@ export async function loadAnswerKeys(): Promise<AnswerKey[]> {
   }
 
   if (typeof window === "undefined") return [SAMPLE_ANSWER_KEY];
+
+  // Fallback đồng bộ qua Google Sheet nếu chưa cấu hình Supabase
+  const sheetData = await sheetSyncLoadAll();
+  if (sheetData && sheetData.keys.length > 0) {
+    try {
+      localStorage.setItem(LS_ANSWER_KEYS, JSON.stringify(sheetData.keys));
+    } catch {
+      // ignore
+    }
+    return sheetData.keys;
+  }
+
   try {
     const raw = localStorage.getItem(LS_ANSWER_KEYS);
     if (!raw) {
@@ -137,6 +300,8 @@ export async function saveAnswerKey(key: AnswerKey): Promise<void> {
       created_at: key.createdAt,
     });
     if (error) console.error("Supabase saveAnswerKey error:", error);
+  } else {
+    await sheetSyncUpsert("key", key.id, key);
   }
 }
 
@@ -151,6 +316,8 @@ export async function deleteAnswerKey(id: string): Promise<void> {
   const sb = getSupabaseClient();
   if (sb) {
     await sb.from("answer_keys").delete().eq("id", id);
+  } else {
+    await sheetSyncDelete("key", id);
   }
 }
 
@@ -200,6 +367,10 @@ export async function loadGradedPapers(): Promise<GradedPaper[]> {
           studentName: row.student_name,
           examCode: row.exam_code || "",
           imageDataUrl: row.image_url,
+          originalImageDataUrl: row.original_image_url || undefined,
+          sheetColumn: row.sheet_column || undefined,
+          sheetSyncStatus: row.sheet_sync_status || undefined,
+          sheetSyncMessage: row.sheet_sync_message || undefined,
           extraction: row.extraction,
           grade: row.grade,
           createdAt: row.created_at,
@@ -212,37 +383,102 @@ export async function loadGradedPapers(): Promise<GradedPaper[]> {
   }
 
   if (typeof window === "undefined") return [];
-  return await loadLocalPapersIDB();
+  const localList = await loadLocalPapersIDB();
+
+  // Nếu có Google Sheet Sync (mà chưa bật Supabase): gộp bài từ Sheet để PC & điện thoại thấy chung kết quả
+  const sheetData = await sheetSyncLoadAll();
+  if (sheetData && sheetData.papers.length > 0) {
+    const byId = new Map<string, GradedPaper>();
+    for (const p of localList) byId.set(p.id, p);
+    for (const sp of sheetData.papers) {
+      if (isExpired(sp.expiresAt)) continue;
+      const existing = byId.get(sp.id);
+      if (existing) {
+        byId.set(sp.id, {
+          ...sp,
+          imageDataUrl: existing.imageDataUrl || sp.imageDataUrl,
+          originalImageDataUrl:
+            existing.originalImageDataUrl || sp.originalImageDataUrl,
+        });
+      } else {
+        byId.set(sp.id, sp);
+      }
+    }
+    return Array.from(byId.values()).sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  return localList;
+}
+
+async function uploadDataUrlToSupabase(
+  sb: SupabaseClient,
+  dataUrl: string,
+  filePath: string
+): Promise<string | null> {
+  if (!dataUrl.startsWith("data:image/")) return null;
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  const { error } = await sb.storage.from("exam-sheets").upload(filePath, blob, {
+    contentType: "image/jpeg",
+    upsert: true,
+  });
+  if (error) return null;
+  const { data } = sb.storage.from("exam-sheets").getPublicUrl(filePath);
+  return data?.publicUrl || null;
 }
 
 export async function saveGradedPaper(paper: GradedPaper): Promise<void> {
   const sb = getSupabaseClient();
   let finalImageUrl = paper.imageDataUrl;
+  let finalOrigUrl = paper.originalImageDataUrl;
 
   if (sb) {
     try {
-      // Upload ảnh lên Supabase Storage nếu là dataURL
-      if (paper.imageDataUrl.startsWith("data:image/")) {
-        const res = await fetch(paper.imageDataUrl);
-        const blob = await res.blob();
-        const filePath = `${paper.className.replace(/[^a-zA-Z0-9_-]/g, "_")}/${paper.date}/${paper.id}.jpg`;
-        const { error: uploadErr } = await sb.storage
-          .from("exam-sheets")
-          .upload(filePath, blob, {
-            contentType: "image/jpeg",
-            upsert: true,
-          });
-        if (!uploadErr) {
-          const { data: pubData } = sb.storage
-            .from("exam-sheets")
-            .getPublicUrl(filePath);
-          if (pubData?.publicUrl) {
-            finalImageUrl = pubData.publicUrl;
-          }
-        }
+      const safeClass = paper.className.replace(/[^a-zA-Z0-9_-]/g, "_");
+      const uploadedImg = await uploadDataUrlToSupabase(
+        sb,
+        paper.imageDataUrl,
+        `${safeClass}/${paper.date}/${paper.id}.jpg`
+      );
+      if (uploadedImg) finalImageUrl = uploadedImg;
+
+      if (paper.originalImageDataUrl) {
+        const uploadedOrig = await uploadDataUrlToSupabase(
+          sb,
+          paper.originalImageDataUrl,
+          `${safeClass}/${paper.date}/orig_${paper.id}.jpg`
+        );
+        if (uploadedOrig) finalOrigUrl = uploadedOrig;
       }
 
-      const { error } = await sb.from("graded_papers").upsert({
+      const fullPayload = {
+        id: paper.id,
+        session_id: paper.sessionId,
+        class_name: paper.className,
+        exam_date: paper.date,
+        answer_key_id: paper.answerKeyId,
+        answer_key_name: paper.answerKeyName,
+        student_name: paper.studentName,
+        exam_code: paper.examCode,
+        image_url: finalImageUrl,
+        original_image_url: finalOrigUrl || null,
+        sheet_column: paper.sheetColumn || null,
+        sheet_sync_status: paper.sheetSyncStatus || null,
+        sheet_sync_message: paper.sheetSyncMessage || null,
+        extraction: paper.extraction,
+        grade: paper.grade,
+        created_at: paper.createdAt,
+        expires_at: paper.expiresAt,
+      };
+
+      const { error } = await sb.from("graded_papers").upsert(fullPayload);
+      if (!error) return;
+
+      // Fallback nếu schema Supabase chưa chạy bản cập nhật cột mới
+      const { error: fallbackErr } = await sb.from("graded_papers").upsert({
         id: paper.id,
         session_id: paper.sessionId,
         class_name: paper.className,
@@ -257,17 +493,32 @@ export async function saveGradedPaper(paper: GradedPaper): Promise<void> {
         created_at: paper.createdAt,
         expires_at: paper.expiresAt,
       });
-
-      if (!error) return;
-      console.error("Supabase saveGradedPaper error:", error);
+      if (!fallbackErr) return;
+      console.error("Supabase saveGradedPaper error:", fallbackErr);
     } catch (e) {
       console.error("Supabase save error:", e);
     }
+  } else {
+    // Lưu bản nhẹ lên tab B-Checker Sync của Google Sheet (không đẩy base64 để tránh quá giới hạn 50k ký tự/ô)
+    const lightPaper: GradedPaper = {
+      ...paper,
+      imageDataUrl: paper.imageDataUrl.startsWith("http")
+        ? paper.imageDataUrl
+        : "",
+      originalImageDataUrl: paper.originalImageDataUrl?.startsWith("http")
+        ? paper.originalImageDataUrl
+        : undefined,
+    };
+    await sheetSyncUpsert("paper", paper.id, lightPaper);
   }
 
   // Fallback IndexedDB (không bị giới hạn 5MB như localStorage trên điện thoại)
   if (typeof window !== "undefined") {
-    const updatedPaper = { ...paper, imageDataUrl: finalImageUrl };
+    const updatedPaper = {
+      ...paper,
+      imageDataUrl: finalImageUrl,
+      originalImageDataUrl: finalOrigUrl,
+    };
     await saveLocalPaperIDB(updatedPaper);
   }
 }
@@ -276,6 +527,8 @@ export async function deleteGradedPaper(id: string): Promise<void> {
   const sb = getSupabaseClient();
   if (sb) {
     await sb.from("graded_papers").delete().eq("id", id);
+  } else {
+    await sheetSyncDelete("paper", id);
   }
   if (typeof window !== "undefined") {
     await deleteLocalPaperIDB(id);

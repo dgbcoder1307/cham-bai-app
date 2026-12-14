@@ -12,8 +12,14 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Share2,
 } from "lucide-react";
-import { getAppSettings, saveAppSettings } from "@/lib/storage";
+import {
+  buildDeviceSyncUrl,
+  getAppSettings,
+  saveAppSettings,
+  syncSharedSettingsWithSupabase,
+} from "@/lib/storage";
 import { fetchSheetStructure } from "@/lib/sheetsSync";
 
 interface SettingsModalProps {
@@ -40,6 +46,7 @@ export default function SettingsModal({
     text: string;
   } | null>(null);
   const [copiedScript, setCopiedScript] = useState(false);
+  const [copiedSyncLink, setCopiedSyncLink] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
@@ -107,7 +114,7 @@ export default function SettingsModal({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     saveAppSettings({
       geminiApiKey: geminiApiKey.trim(),
@@ -116,12 +123,27 @@ export default function SettingsModal({
       googleSheetWebhookUrl: googleSheetWebhookUrl.trim(),
       autoSyncSheet,
     });
+    await syncSharedSettingsWithSupabase(true);
     setSavedFlag(true);
     setTimeout(() => {
       setSavedFlag(false);
       onSaved();
       onClose();
     }, 600);
+  };
+
+  const handleCopyDeviceLink = async () => {
+    saveAppSettings({
+      geminiApiKey: geminiApiKey.trim(),
+      supabaseUrl: supabaseUrl.trim(),
+      supabaseAnonKey: supabaseAnonKey.trim(),
+      googleSheetWebhookUrl: googleSheetWebhookUrl.trim(),
+      autoSyncSheet,
+    });
+    const link = buildDeviceSyncUrl(window.location.origin);
+    await navigator.clipboard.writeText(link);
+    setCopiedSyncLink(true);
+    setTimeout(() => setCopiedSyncLink(false), 3000);
   };
 
   return (
@@ -326,6 +348,27 @@ export default function SettingsModal({
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-blue-500"
               />
             </div>
+          </div>
+
+          {/* Đồng bộ cấu hình sang máy khác */}
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-800">
+                Đồng bộ nhanh Máy tính ↔ Điện thoại
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyDeviceLink}
+                className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                {copiedSyncLink ? "Đã copy Link!" : "Copy Link đồng bộ"}
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-600">
+              Gửi link này qua Zalo/Messenger và mở trên điện thoại (hoặc máy
+              tính) để tự động nạp cùng cấu hình Sheet & Supabase trong 1 chạm.
+            </p>
           </div>
 
           <button
