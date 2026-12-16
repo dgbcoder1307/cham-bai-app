@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
     req.nextUrl.searchParams.get("webhookUrl")?.trim() ||
     getWebhookUrl(req);
   const action = req.nextUrl.searchParams.get("action")?.trim() || "";
+  const spreadsheetUrl =
+    req.nextUrl.searchParams.get("spreadsheetUrl")?.trim() || "";
 
   if (!baseUrl) {
     return NextResponse.json(
@@ -22,8 +24,12 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const targetUrl = action
-    ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}action=${encodeURIComponent(action)}`
+  const qs = new URLSearchParams();
+  if (action) qs.set("action", action);
+  if (spreadsheetUrl) qs.set("spreadsheetUrl", spreadsheetUrl);
+  const qsStr = qs.toString();
+  const targetUrl = qsStr
+    ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}${qsStr}`
     : baseUrl;
 
   try {

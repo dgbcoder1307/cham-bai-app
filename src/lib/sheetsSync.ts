@@ -29,25 +29,35 @@ export interface SheetSyncResult {
 }
 
 export async function fetchSheetStructure(
-  webhookUrl?: string
+  webhookUrl?: string,
+  spreadsheetUrl?: string
 ): Promise<SheetStructureResponse> {
-  const url = webhookUrl?.trim() || getAppSettings().googleSheetWebhookUrl?.trim() || "";
+  const settings = getAppSettings();
+  const url = webhookUrl?.trim() || settings.googleSheetWebhookUrl?.trim() || "";
+  const sheetUrl =
+    spreadsheetUrl !== undefined
+      ? spreadsheetUrl.trim()
+      : settings.googleSheetUrl?.trim() || "";
   if (!url) {
     return { ok: false, error: "Chưa nhập Webhook URL." };
   }
-  const res = await fetch(
-    `/api/sheets-sync?webhookUrl=${encodeURIComponent(url)}`,
-    { method: "GET" }
-  );
+  const params = new URLSearchParams({ webhookUrl: url });
+  if (sheetUrl) params.set("spreadsheetUrl", sheetUrl);
+  const res = await fetch(`/api/sheets-sync?${params.toString()}`, {
+    method: "GET",
+  });
   return (await res.json()) as SheetStructureResponse;
 }
 
 export async function syncPaperToSheet(
   paper: GradedPaper,
-  columnOverride?: string
+  columnOverride?: string,
+  spreadsheetUrlOverride?: string
 ): Promise<SheetSyncResult> {
   const settings = getAppSettings();
   const webhookUrl = settings.googleSheetWebhookUrl?.trim() || "";
+  const spreadsheetUrl =
+    spreadsheetUrlOverride?.trim() || settings.googleSheetUrl?.trim() || "";
   if (!webhookUrl) {
     return {
       status: "error",
@@ -58,6 +68,7 @@ export async function syncPaperToSheet(
   const columnName =
     columnOverride?.trim() ||
     paper.sheetColumn?.trim() ||
+    settings.lastSheetColumn?.trim() ||
     paper.answerKeyName ||
     paper.date;
 
@@ -67,6 +78,7 @@ export async function syncPaperToSheet(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         webhookUrl,
+        spreadsheetUrl: spreadsheetUrl || undefined,
         studentName: paper.studentName,
         className: paper.className,
         examDate: paper.date,

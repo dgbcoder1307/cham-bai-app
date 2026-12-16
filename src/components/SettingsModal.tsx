@@ -37,6 +37,7 @@ export default function SettingsModal({
   const [supabaseUrl, setSupabaseUrl] = useState("");
   const [supabaseAnonKey, setSupabaseAnonKey] = useState("");
   const [googleSheetWebhookUrl, setGoogleSheetWebhookUrl] = useState("");
+  const [googleSheetUrl, setGoogleSheetUrl] = useState("");
   const [autoSyncSheet, setAutoSyncSheet] = useState(true);
   const [savedFlag, setSavedFlag] = useState(false);
 
@@ -57,6 +58,7 @@ export default function SettingsModal({
       setSupabaseUrl(current.supabaseUrl);
       setSupabaseAnonKey(current.supabaseAnonKey);
       setGoogleSheetWebhookUrl(current.googleSheetWebhookUrl || "");
+      setGoogleSheetUrl(current.googleSheetUrl || "");
       setAutoSyncSheet(current.autoSyncSheet ?? true);
       setSheetTestMsg(null);
     });
@@ -77,7 +79,7 @@ export default function SettingsModal({
     setTestingSheet(true);
     setSheetTestMsg(null);
     try {
-      const res = await fetchSheetStructure(url);
+      const res = await fetchSheetStructure(url, googleSheetUrl.trim());
       if (res.ok) {
         const colNames = (res.columns || []).map((c) => c.name).join(", ");
         setSheetTestMsg({
@@ -116,11 +118,14 @@ export default function SettingsModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cur = getAppSettings();
     saveAppSettings({
+      ...cur,
       geminiApiKey: geminiApiKey.trim(),
       supabaseUrl: supabaseUrl.trim(),
       supabaseAnonKey: supabaseAnonKey.trim(),
       googleSheetWebhookUrl: googleSheetWebhookUrl.trim(),
+      googleSheetUrl: googleSheetUrl.trim(),
       autoSyncSheet,
     });
     await syncSharedSettingsWithSupabase(true);
@@ -133,11 +138,14 @@ export default function SettingsModal({
   };
 
   const handleCopyDeviceLink = async () => {
+    const cur = getAppSettings();
     saveAppSettings({
+      ...cur,
       geminiApiKey: geminiApiKey.trim(),
       supabaseUrl: supabaseUrl.trim(),
       supabaseAnonKey: supabaseAnonKey.trim(),
       googleSheetWebhookUrl: googleSheetWebhookUrl.trim(),
+      googleSheetUrl: googleSheetUrl.trim(),
       autoSyncSheet,
     });
     const link = buildDeviceSyncUrl(window.location.origin);
@@ -188,19 +196,35 @@ export default function SettingsModal({
             </div>
 
             <p className="text-xs leading-relaxed text-slate-600">
-              Dán URL Web App (Google Apps Script) của file{" "}
-              <strong>Checker</strong> để mỗi khi chấm xong, điểm tự động điền
-              vào đúng dòng học sinh và lưu thêm nhật ký kiểm tra ở tab{" "}
-              <code>B-Checker Log</code>.
+              Dán link file Google Sheet muốn ghi điểm và URL Web App (Apps Script).
+              Các máy sẽ tự nhớ lựa chọn này cho những lần chấm tiếp theo.
             </p>
 
-            <input
-              type="url"
-              value={googleSheetWebhookUrl}
-              onChange={(e) => setGoogleSheetWebhookUrl(e.target.value)}
-              placeholder="https://script.google.com/macros/s/.../exec"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-emerald-500"
-            />
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                1. Link Google Sheet muốn cập nhật điểm
+              </label>
+              <input
+                type="url"
+                value={googleSheetUrl}
+                onChange={(e) => setGoogleSheetUrl(e.target.value)}
+                placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                2. URL Web App (Google Apps Script)
+              </label>
+              <input
+                type="url"
+                value={googleSheetWebhookUrl}
+                onChange={(e) => setGoogleSheetWebhookUrl(e.target.value)}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-emerald-500"
+              />
+            </div>
 
             <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
               <input

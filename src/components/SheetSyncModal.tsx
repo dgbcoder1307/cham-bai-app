@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Sparkles,
   X,
@@ -9,10 +9,18 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   Send,
+  Link2,
+  RefreshCw,
+  Copy,
 } from "lucide-react";
 import { GradedPaper } from "@/types/exam";
 import { formatScoreVN } from "@/lib/grading";
-import { getAppSettings, saveGradedPaper } from "@/lib/storage";
+import {
+  getAppSettings,
+  saveAppSettings,
+  saveGradedPaper,
+  syncSharedSettingsWithSupabase,
+} from "@/lib/storage";
 import {
   fetchSheetStructure,
   SheetColumnInfo,
@@ -40,6 +48,11 @@ export default function SheetSyncModal({
   onClose,
   onCompleted,
 }: SheetSyncModalProps) {
+  const [sheetUrlInput, setSheetUrlInput] = useState("");
+  const [webhookUrlInput, setWebhookUrlInput] = useState("");
+  const [showWebhookField, setShowWebhookField] = useState(false);
+  const [copiedScript, setCopiedScript] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [pushing, setPushing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -51,28 +64,35 @@ export default function SheetSyncModal({
   const [columnReason, setColumnReason] = useState("");
   const [usedAi, setUsedAi] = useState(false);
   const [rows, setRows] = useState<MatchRowState[]>([]);
+  const [loadedOnce, setLoadedOnce] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen || papers.length === 0) return;
+  const loadAndMatchSheet = useCallback(
+    async (targetSheetUrl: string, targetWebhookUrl: string) => {
+      const cleanWebhook = targetWebhookUrl.trim();
+      const cleanSheet = targetSheetUrl.trim();
 
-    let cancelled = false;
-    const run = async () => {
+      if (!cleanWebhook) {
+        setShowWebhookField(true);
+        setErrorMsg("Vui lòng dán URL Web App (Apps Script) bên trên rồi bấm Tải Sheet.");
+        return;
+      }
+
+      // Lưu ngay lựa chọn để nhớ cho lần dùng tiếp theo & đồng bộ các máy
+      const cur = getAppSettings();
+      saveAppSettings({
+        ...cur,
+        googleSheetUrl: cleanSheet,
+        googleSheetWebhookUrl: cleanWebhook,
+      });
+      syncSharedSettingsWithSupabase(true).catch(() => {});
+
       setLoading(true);
       setErrorMsg(null);
       try {
-        const settings = getAppSettings();
-        const webhookUrl = settings.googleSheetWebhookUrl?.trim() || "";
-        if (!webhookUrl) {
-          setErrorMsg(
-            "Chưa cấu hình URL Web App Google Sheet trong mục Cài đặt."
-          );
-          return;
-        }
-
-        const structure = await fetchSheetStructure(webhookUrl);
-        if (cancelled) return;
+        const structure = await fetchSheetStructure(cleanWebhook, cleanSheet);
         if (!structure.ok) {
           setErrorMsg(structure.error || "Không đọc được cấu trúc Google Sheet.");
+          setLoadedOnce(false);
           return;
         }
 
@@ -81,20 +101,21 @@ export default function SheetSyncModal({
         setSpreadsheetTitle(structure.spreadsheetTitle || "Google Sheet");
         setColumns(cols);
         setStudents(studs);
+        setLoadedOnce(true);
 
         const first = papers[0];
+        if (!first) return;
+
         const aiRes = await fetch("/api/ai-sheet-match", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(settings.geminiApiKey
-              ? { "x-gemini-key": settings.geminiApiKey }
-              : {}),
+            ...(cur.geminiApiKey ? { "x-gemini-key": cur.geminiApiKey } : {}),
           },
           body: JSON.stringify({
             columns: cols,
             students: studs,
-            columnHint: first.sheetColumn || "",
+            columnHint: first.sheetColumn || cur.lastSheetColumn || "",
             answerKeyName: first.answerKeyName || "",
             examDate: first.date || "",
             papers: papers.map((p) => ({
@@ -120,11 +141,10 @@ export default function SheetSyncModal({
           }>;
         };
 
-        if (cancelled) return;
-
         setSelectedColumn(
           aiData.suggestedColumn ||
             first.sheetColumn ||
+            cur.lastSheetColumn ||
             cols[cols.length - 1]?.name ||
             first.date
         );
@@ -143,23 +163,49 @@ export default function SheetSyncModal({
         });
         setRows(nextRows);
       } catch (err) {
-        if (!cancelled) {
-          setErrorMsg(
-            err instanceof Error ? err.message : "Lỗi khi phân tích Google Sheet."
-          );
-        }
+        setErrorMsg(
+          err instanceof Error ? err.message : "Lỗi khi phân tích Google Sheet."
+        );
       } finally {
-        if (!cancelled) setLoading(false);
+        setLoading(false);
       }
-    };
+    },
+    [papers]
+  );
 
-    run();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, papers]);
+  useEffect(() => {
+    if (!isOpen || papers.length === 0) return;
+
+    const id = requestAnimationFrame(() => {
+      const settings = getAppSettings();
+      const savedSheet = settings.googleSheetUrl || "";
+      const savedWebhook = settings.googleSheetWebhookUrl || "";
+      setSheetUrlInput(savedSheet);
+      setWebhookUrlInput(savedWebhook);
+      setShowWebhookField(!savedWebhook);
+      setLoadedOnce(false);
+      setErrorMsg(null);
+
+      if (savedWebhook) {
+        loadAndMatchSheet(savedSheet, savedWebhook);
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [isOpen, papers, loadAndMatchSheet]);
 
   if (!isOpen) return null;
+
+  const handleCopyScript = async () => {
+    try {
+      const res = await fetch("/google-apps-script.gs");
+      const code = await res.text();
+      await navigator.clipboard.writeText(code);
+      setCopiedScript(true);
+      setTimeout(() => setCopiedScript(false), 2500);
+    } catch {
+      // ignore
+    }
+  };
 
   const handleConfirmPush = async () => {
     const colName = selectedColumn.trim();
@@ -168,8 +214,23 @@ export default function SheetSyncModal({
       return;
     }
 
-    const webhookUrl = getAppSettings().googleSheetWebhookUrl?.trim() || "";
-    if (!webhookUrl) return;
+    const cleanWebhook = webhookUrlInput.trim();
+    const cleanSheet = sheetUrlInput.trim();
+    if (!cleanWebhook) {
+      setShowWebhookField(true);
+      setErrorMsg("Vui lòng nhập URL Web App (Apps Script).");
+      return;
+    }
+
+    // Ghi nhớ lựa chọn link Sheet + tên cột cho lần dùng tiếp theo
+    const cur = getAppSettings();
+    saveAppSettings({
+      ...cur,
+      googleSheetUrl: cleanSheet,
+      googleSheetWebhookUrl: cleanWebhook,
+      lastSheetColumn: colName,
+    });
+    syncSharedSettingsWithSupabase(true).catch(() => {});
 
     setPushing(true);
     setErrorMsg(null);
@@ -191,7 +252,8 @@ export default function SheetSyncModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          webhookUrl,
+          webhookUrl: cleanWebhook,
+          spreadsheetUrl: cleanSheet || undefined,
           action: "batchUpdate",
           columnName: colName,
           examDate: papers[0]?.date || "",
@@ -232,7 +294,7 @@ export default function SheetSyncModal({
       }
 
       await onCompleted(
-        `Đã đẩy ${rows.length} bài vào cột "${colName}": ${matchedCount} điền thẳng ô điểm, ${logCount} ghi vào B-Checker Log.`
+        `Đã đẩy ${rows.length} bài vào "${spreadsheetTitle || "Sheet"}" (cột "${colName}"): ${matchedCount} điền thẳng ô điểm, ${logCount} ghi vào B-Checker Log.`
       );
       onClose();
     } catch (err) {
@@ -258,8 +320,8 @@ export default function SheetSyncModal({
               </h2>
               <p className="text-xs text-slate-500">
                 {spreadsheetTitle
-                  ? `File: ${spreadsheetTitle}`
-                  : "Đang đọc cấu trúc cột và danh sách học sinh..."}
+                  ? `Đang kết nối: ${spreadsheetTitle}`
+                  : "Chọn file Google Sheet để cập nhật điểm"}
               </p>
             </div>
           </div>
@@ -272,18 +334,87 @@ export default function SheetSyncModal({
           </button>
         </div>
 
-        {loading ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
-            <p className="text-sm font-bold text-slate-700">
-              AI đang tìm cột bài kiểm tra & đối chiếu tên học sinh...
+        {/* Hỏi & nhớ Link Sheet trước khi up điểm */}
+        <div className="mb-3 space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+              <Link2 className="h-3.5 w-3.5 text-blue-600" />
+              Link Google Sheet muốn up điểm (tự nhớ cho lần sau)
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowWebhookField(!showWebhookField)}
+              className="text-[11px] font-semibold text-blue-600 underline"
+            >
+              {showWebhookField ? "Ẩn Script URL" : "Đổi Script URL"}
+            </button>
+          </div>
+
+          <div className="flex gap-1.5">
+            <input
+              type="url"
+              value={sheetUrlInput}
+              onChange={(e) => setSheetUrlInput(e.target.value)}
+              placeholder="Dán link https://docs.google.com/spreadsheets/d/.../edit"
+              className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono text-slate-800 outline-none focus:border-blue-500"
+            />
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => loadAndMatchSheet(sheetUrlInput, webhookUrlInput)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50"
+            >
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              Tải Sheet
+            </button>
+          </div>
+
+          {showWebhookField && (
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-slate-600">
+                  URL Web App Apps Script (.../exec):
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyScript}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"
+                >
+                  <Copy className="h-3 w-3" />
+                  {copiedScript ? "Đã copy Script!" : "Copy Apps Script mới"}
+                </button>
+              </div>
+              <input
+                type="url"
+                value={webhookUrlInput}
+                onChange={(e) => setWebhookUrlInput(e.target.value)}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800 outline-none focus:border-emerald-500"
+              />
+            </div>
+          )}
+        </div>
+
+        {loading && (
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-emerald-600" />
+            <p className="text-xs font-bold text-slate-700">
+              AI đang đọc cột bài kiểm tra & đối chiếu tên học sinh...
             </p>
           </div>
-        ) : errorMsg ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
+        )}
+
+        {errorMsg && (
+          <div className="mb-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
             <p className="font-bold">{errorMsg}</p>
           </div>
-        ) : (
+        )}
+
+        {!loading && loadedOnce && (
           <div className="space-y-4">
             {/* Hỏi người dùng điền vào cột nào */}
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5">
@@ -343,7 +474,7 @@ export default function SheetSyncModal({
                 </span>
               </div>
 
-              <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-[34vh] space-y-2 overflow-y-auto pr-1">
                 {rows.map((r, idx) => (
                   <div
                     key={r.paper.id}
@@ -399,7 +530,7 @@ export default function SheetSyncModal({
                         </option>
                         {students.map((s) => (
                           <option key={s.row} value={s.row}>
-                            {s.fullName} ({s.className} • Hàng {s.row})
+                            {s.fullName} ({s.className || "Chung"} • Hàng {s.row})
                           </option>
                         ))}
                       </select>

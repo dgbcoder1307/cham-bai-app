@@ -14,6 +14,8 @@ export interface AppSettings {
   supabaseUrl: string;
   supabaseAnonKey: string;
   googleSheetWebhookUrl?: string;
+  googleSheetUrl?: string;
+  lastSheetColumn?: string;
   autoSyncSheet?: boolean;
 }
 
@@ -27,6 +29,8 @@ export function getAppSettings(): AppSettings {
       supabaseUrl: envUrl,
       supabaseAnonKey: envAnon,
       googleSheetWebhookUrl: "",
+      googleSheetUrl: "",
+      lastSheetColumn: "",
       autoSyncSheet: true,
     };
   }
@@ -39,6 +43,8 @@ export function getAppSettings(): AppSettings {
       supabaseUrl: parsed.supabaseUrl || envUrl,
       supabaseAnonKey: parsed.supabaseAnonKey || envAnon,
       googleSheetWebhookUrl: parsed.googleSheetWebhookUrl || "",
+      googleSheetUrl: parsed.googleSheetUrl || "",
+      lastSheetColumn: parsed.lastSheetColumn || "",
       autoSyncSheet: parsed.autoSyncSheet ?? true,
     };
   } catch {
@@ -47,6 +53,8 @@ export function getAppSettings(): AppSettings {
       supabaseUrl: envUrl,
       supabaseAnonKey: envAnon,
       googleSheetWebhookUrl: "",
+      googleSheetUrl: "",
+      lastSheetColumn: "",
       autoSyncSheet: true,
     };
   }
@@ -86,6 +94,8 @@ export function buildDeviceSyncUrl(origin: string): string {
     u: s.supabaseUrl || undefined,
     k: s.supabaseAnonKey || undefined,
     w: s.googleSheetWebhookUrl || undefined,
+    s: s.googleSheetUrl || undefined,
+    c: s.lastSheetColumn || undefined,
     a: s.autoSyncSheet ?? true,
   });
   const b64 = btoa(unescape(encodeURIComponent(json)));
@@ -103,6 +113,8 @@ export function applyDeviceSyncFromHash(): boolean {
       u?: string;
       k?: string;
       w?: string;
+      s?: string;
+      c?: string;
       a?: boolean;
     };
     const cur = getAppSettings();
@@ -111,6 +123,8 @@ export function applyDeviceSyncFromHash(): boolean {
       supabaseUrl: parsed.u ?? cur.supabaseUrl,
       supabaseAnonKey: parsed.k ?? cur.supabaseAnonKey,
       googleSheetWebhookUrl: parsed.w ?? cur.googleSheetWebhookUrl,
+      googleSheetUrl: parsed.s ?? cur.googleSheetUrl,
+      lastSheetColumn: parsed.c ?? cur.lastSheetColumn,
       autoSyncSheet: parsed.a ?? cur.autoSyncSheet,
     });
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -130,23 +144,33 @@ export async function syncSharedSettingsWithSupabase(push = false): Promise<void
         key: "shared_settings",
         value: {
           googleSheetWebhookUrl: cur.googleSheetWebhookUrl || "",
+          googleSheetUrl: cur.googleSheetUrl || "",
+          lastSheetColumn: cur.lastSheetColumn || "",
           autoSyncSheet: cur.autoSyncSheet ?? true,
         },
         updated_at: new Date().toISOString(),
       });
-    } else if (!cur.googleSheetWebhookUrl) {
+    } else {
       const { data } = await sb
         .from("app_config")
         .select("value")
         .eq("key", "shared_settings")
         .maybeSingle();
       const val = data?.value as
-        | { googleSheetWebhookUrl?: string; autoSyncSheet?: boolean }
+        | {
+            googleSheetWebhookUrl?: string;
+            googleSheetUrl?: string;
+            lastSheetColumn?: string;
+            autoSyncSheet?: boolean;
+          }
         | undefined;
-      if (val?.googleSheetWebhookUrl) {
+      if (val && (val.googleSheetWebhookUrl || val.googleSheetUrl)) {
         saveAppSettings({
           ...cur,
-          googleSheetWebhookUrl: val.googleSheetWebhookUrl,
+          googleSheetWebhookUrl:
+            cur.googleSheetWebhookUrl || val.googleSheetWebhookUrl || "",
+          googleSheetUrl: cur.googleSheetUrl || val.googleSheetUrl || "",
+          lastSheetColumn: cur.lastSheetColumn || val.lastSheetColumn || "",
           autoSyncSheet: val.autoSyncSheet ?? cur.autoSyncSheet,
         });
       }

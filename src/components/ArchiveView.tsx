@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { GradedPaper } from "@/types/exam";
 import { formatScoreVN } from "@/lib/grading";
-import { getAppSettings, getRemainingDays, getSyncMode } from "@/lib/storage";
+import { getRemainingDays, getSyncMode } from "@/lib/storage";
 import GradedSheetOverlay from "./GradedSheetOverlay";
 import SheetSyncModal from "./SheetSyncModal";
 
@@ -34,14 +34,12 @@ export default function ArchiveView({
   const [selectedDate, setSelectedDate] = useState<string>("ALL");
   const [viewingPaper, setViewingPaper] = useState<GradedPaper | null>(null);
   const [syncMode, setSyncMode] = useState<"supabase" | "sheet" | "local">("local");
-  const [sheetOn, setSheetOn] = useState(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
   const [sheetModalPapers, setSheetModalPapers] = useState<GradedPaper[] | null>(null);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       setSyncMode(getSyncMode());
-      setSheetOn(Boolean(getAppSettings().googleSheetWebhookUrl));
     });
     return () => cancelAnimationFrame(id);
   }, []);
@@ -162,18 +160,16 @@ export default function ArchiveView({
           </div>
         )}
 
-        {sheetOn && (
-          <button
-            type="button"
-            onClick={() => setSheetModalPapers([viewingPaper])}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 py-3 text-sm font-bold text-emerald-700"
-          >
-            <Sparkles className="h-4 w-4" />
-            {viewingPaper.sheetSyncStatus === "synced"
-              ? "AI cập nhật lại điểm lên Sheet"
-              : "AI đẩy điểm lên Google Sheet"}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setSheetModalPapers([viewingPaper])}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 py-3 text-sm font-bold text-emerald-700"
+        >
+          <Sparkles className="h-4 w-4" />
+          {viewingPaper.sheetSyncStatus === "synced"
+            ? "AI cập nhật lại điểm lên Sheet"
+            : "AI đẩy điểm lên Google Sheet"}
+        </button>
 
         <SheetSyncModal
           isOpen={Boolean(sheetModalPapers)}
@@ -229,7 +225,7 @@ export default function ArchiveView({
           >
             Làm mới
           </button>
-          {filtered.length > 0 && sheetOn && (
+          {filtered.length > 0 && (
             <button
               type="button"
               onClick={() => setSheetModalPapers(filtered)}
