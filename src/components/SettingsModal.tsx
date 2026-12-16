@@ -155,14 +155,14 @@ export default function SettingsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 backdrop-blur-xs sm:items-center">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center">
+      <div className="animate-modal-up max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/10 bg-zinc-900 p-5 text-zinc-100 shadow-2xl sm:rounded-3xl">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-white">
               Cài đặt checker & Đồng bộ
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-400">
               Cấu hình một lần, lưu bảo mật ngay trên trình duyệt
             </p>
           </div>
@@ -170,7 +170,7 @@ export default function SettingsModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng cài đặt"
-            className="rounded-full p-2 text-slate-400 hover:bg-slate-100"
+            className="rounded-full p-2 text-zinc-400 hover:bg-zinc-800"
           >
             <X className="h-5 w-5" />
           </button>
@@ -178,30 +178,30 @@ export default function SettingsModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Google Sheet Checker Auto-Sync */}
-          <div className="space-y-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+          <div className="space-y-2.5 rounded-2xl border border-orange-500/30 bg-orange-500/10 p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                Tự động cập nhật Google Sheet (Checker)
+              <div className="flex items-center gap-1.5 text-sm font-bold text-white">
+                <FileSpreadsheet className="h-4 w-4 text-orange-400" />
+                Tự động cập nhật Google Sheet
               </div>
               <a
-                href="https://docs.google.com/spreadsheets/d/1xT0UpVQD4TUA2ZCUsdSNHRY-_KWFffIASxQMoM5Y6bU/edit"
+                href={googleSheetUrl || "https://docs.google.com/spreadsheets/d/1xT0UpVQD4TUA2ZCUsdSNHRY-_KWFffIASxQMoM5Y6bU/edit"}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-orange-400 hover:underline"
               >
                 Mở Sheet
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
 
-            <p className="text-xs leading-relaxed text-slate-600">
+            <p className="text-xs leading-relaxed text-zinc-300">
               Dán link file Google Sheet muốn ghi điểm và URL Web App (Apps Script).
               Các máy sẽ tự nhớ lựa chọn này cho những lần chấm tiếp theo.
             </p>
 
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-700">
+              <label className="mb-1 block text-[11px] font-bold text-zinc-300">
                 1. Link Google Sheet muốn cập nhật điểm
               </label>
               <input
@@ -209,12 +209,12 @@ export default function SettingsModal({
                 value={googleSheetUrl}
                 onChange={(e) => setGoogleSheetUrl(e.target.value)}
                 placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs font-mono text-white outline-none focus:border-orange-500"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-700">
+              <label className="mb-1 block text-[11px] font-bold text-zinc-300">
                 2. URL Web App (Google Apps Script)
               </label>
               <input
@@ -222,16 +222,16 @@ export default function SettingsModal({
                 value={googleSheetWebhookUrl}
                 onChange={(e) => setGoogleSheetWebhookUrl(e.target.value)}
                 placeholder="https://script.google.com/macros/s/.../exec"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs font-mono text-white outline-none focus:border-orange-500"
               />
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-zinc-200">
               <input
                 type="checkbox"
                 checked={autoSyncSheet}
                 onChange={(e) => setAutoSyncSheet(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                className="h-4 w-4 rounded border-white/20 accent-orange-500"
               />
               Tự động đẩy điểm lên Sheet ngay khi lưu / chấm hàng loạt
             </label>
@@ -241,7 +241,7 @@ export default function SettingsModal({
                 type="button"
                 onClick={handleTestSheet}
                 disabled={testingSheet}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-extrabold text-zinc-950 shadow-xs disabled:opacity-50"
               >
                 {testingSheet ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -254,7 +254,7 @@ export default function SettingsModal({
               <button
                 type="button"
                 onClick={handleCopyScript}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-700"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-zinc-950 px-3 py-1.5 text-xs font-bold text-orange-300"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {copiedScript ? "Đã copy Script!" : "Copy Apps Script"}
@@ -263,7 +263,7 @@ export default function SettingsModal({
               <button
                 type="button"
                 onClick={() => setShowGuide(!showGuide)}
-                className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white"
+                className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
               >
                 {showGuide ? "Ẩn hướng dẫn" : "Cách lấy URL?"}
               </button>
@@ -273,8 +273,8 @@ export default function SettingsModal({
               <div
                 className={`flex items-start gap-1.5 rounded-xl p-2 text-xs font-medium ${
                   sheetTestMsg.ok
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-rose-100 text-rose-700"
+                    ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30"
+                    : "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30"
                 }`}
               >
                 {sheetTestMsg.ok ? (
@@ -287,10 +287,10 @@ export default function SettingsModal({
             )}
 
             {showGuide && (
-              <ol className="list-decimal space-y-1 rounded-xl border border-emerald-200 bg-white p-3 pl-6 text-[11px] leading-relaxed text-slate-600">
+              <ol className="list-decimal space-y-1 rounded-xl border border-white/10 bg-zinc-950 p-3 pl-6 text-[11px] leading-relaxed text-zinc-300">
                 <li>
-                  Mở file Sheet <strong>Checker</strong> → chọn{" "}
-                  <strong>Tiện ích mở rộng → Apps Script</strong>.
+                  Mở <strong>script.google.com/home</strong> → chọn{" "}
+                  <strong>Dự án mới</strong>.
                 </li>
                 <li>
                   Bấm nút <strong>Copy Apps Script</strong> ở trên rồi dán đè
@@ -309,12 +309,12 @@ export default function SettingsModal({
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-            <label className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-slate-800">
-              <KeyRound className="h-4 w-4 text-blue-600" />
+          <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-3.5">
+            <label className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-white">
+              <KeyRound className="h-4 w-4 text-orange-400" />
               Gemini API Key (Tùy chọn ghi đè)
             </label>
-            <p className="mb-2 text-xs font-medium text-emerald-700">
+            <p className="mb-2 text-xs font-medium text-emerald-400">
               Web đã tích hợp sẵn API Key chung trên hệ thống. Bạn chỉ cần điền ô này nếu muốn dùng key riêng khác.
             </p>
             <input
@@ -322,34 +322,34 @@ export default function SettingsModal({
               value={geminiApiKey}
               onChange={(e) => setGeminiApiKey(e.target.value)}
               placeholder="Để trống để dùng Key mặc định của web"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-mono outline-none focus:border-blue-500"
+              className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-base font-mono text-white outline-none focus:border-orange-500"
             />
             <a
               href="https://aistudio.google.com/apikey"
               target="_blank"
               rel="noreferrer"
-              className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+              className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-orange-400 hover:underline"
             >
               Lấy key miễn phí tại Google AI Studio
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>
 
-          <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-            <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-              <Cloud className="h-4 w-4 text-emerald-600" />
+          <div className="space-y-2.5 rounded-2xl border border-white/10 bg-zinc-950/70 p-3.5">
+            <div className="flex items-center gap-1.5 text-sm font-bold text-white">
+              <Cloud className="h-4 w-4 text-emerald-400" />
               Supabase Cloud (Đồng bộ nhiều máy)
             </div>
-            <p className="text-xs text-slate-500">
-              Để trống nếu chỉ lưu tạm 7 ngày trên điện thoại này. Khi điền
+            <p className="text-xs text-zinc-400">
+              Để trống nếu chỉ lưu tạm 7 ngày hoặc đồng bộ qua Sheet. Khi điền
               Supabase URL & Anon Key (và chạy file{" "}
-              <code className="rounded bg-slate-200 px-1">
+              <code className="rounded bg-zinc-800 px-1 text-orange-300">
                 supabase-schema.sql
               </code>
-              ), bài và đáp án sẽ đồng bộ qua mọi máy.
+              ), cả ảnh và đáp án sẽ đồng bộ qua mọi máy.
             </p>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-zinc-300">
                 Supabase Project URL
               </label>
               <input
@@ -357,11 +357,11 @@ export default function SettingsModal({
                 value={supabaseUrl}
                 onChange={(e) => setSupabaseUrl(e.target.value)}
                 placeholder="https://xyzcompany.supabase.co"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-blue-500"
+                className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs font-mono text-white outline-none focus:border-orange-500"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-zinc-300">
                 Supabase Anon Key
               </label>
               <input
@@ -369,27 +369,27 @@ export default function SettingsModal({
                 value={supabaseAnonKey}
                 onChange={(e) => setSupabaseAnonKey(e.target.value)}
                 placeholder="eyJhbGciOi..."
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-blue-500"
+                className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs font-mono text-white outline-none focus:border-orange-500"
               />
             </div>
           </div>
 
           {/* Đồng bộ cấu hình sang máy khác */}
-          <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">
+          <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold text-slate-800">
+              <div className="text-xs font-bold text-white">
                 Đồng bộ nhanh Máy tính ↔ Điện thoại
               </div>
               <button
                 type="button"
                 onClick={handleCopyDeviceLink}
-                className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs"
+                className="inline-flex items-center gap-1 rounded-xl bg-zinc-800 px-3 py-1.5 text-xs font-bold text-orange-400 ring-1 ring-orange-500/30 hover:bg-zinc-700"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 {copiedSyncLink ? "Đã copy Link!" : "Copy Link đồng bộ"}
               </button>
             </div>
-            <p className="mt-1 text-[11px] text-slate-600">
+            <p className="mt-1 text-[11px] text-zinc-400">
               Gửi link này qua Zalo/Messenger và mở trên điện thoại (hoặc máy
               tính) để tự động nạp cùng cấu hình Sheet & Supabase trong 1 chạm.
             </p>
@@ -397,7 +397,7 @@ export default function SettingsModal({
 
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/25 active:scale-[0.98]"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 py-3.5 text-sm font-extrabold text-zinc-950 shadow-lg shadow-orange-500/25 active:scale-[0.98]"
           >
             <Check className="h-4 w-4" />
             {savedFlag ? "Đã lưu cài đặt!" : "Lưu cài đặt"}

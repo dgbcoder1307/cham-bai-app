@@ -293,14 +293,14 @@ export default function GradedSheetOverlay({
   return (
     <div className="space-y-2">
       {hasOriginal && (
-        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-zinc-900 p-1">
           <button
             type="button"
             onClick={() => setViewMode("side-by-side")}
             className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition ${
               viewMode === "side-by-side"
-                ? "bg-white text-blue-600 shadow-xs"
-                : "text-slate-600"
+                ? "bg-orange-500 text-zinc-950 shadow-xs"
+                : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
             <Columns2 className="h-3.5 w-3.5" />
@@ -311,8 +311,8 @@ export default function GradedSheetOverlay({
             onClick={() => setViewMode("graded")}
             className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition ${
               viewMode === "graded"
-                ? "bg-white text-red-600 shadow-xs"
-                : "text-slate-600"
+                ? "bg-orange-500 text-zinc-950 shadow-xs"
+                : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -323,8 +323,8 @@ export default function GradedSheetOverlay({
             onClick={() => setViewMode("original")}
             className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition ${
               viewMode === "original"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600"
+                ? "bg-orange-500 text-zinc-950 shadow-xs"
+                : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
             <ImageIcon className="h-3.5 w-3.5" />

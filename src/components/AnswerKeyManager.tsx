@@ -78,23 +78,23 @@ export default function AnswerKeyManager({
 
   if (editing) {
     return (
-      <div className="space-y-4 pb-24">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 py-3 backdrop-blur-sm">
+      <div className="animate-tab-enter space-y-4 pb-24">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-zinc-950/90 py-3 backdrop-blur-md">
           <button
             type="button"
             onClick={() => setEditing(null)}
-            className="rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+            className="rounded-lg px-3 py-1.5 text-sm font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
           >
             Hủy
           </button>
-          <span className="text-sm font-bold text-slate-900">
+          <span className="text-sm font-bold text-white">
             Soạn bộ đáp án
           </span>
           <button
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="flex items-center gap-1 rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-bold text-white shadow hover:bg-blue-700 disabled:opacity-50"
+            className="flex items-center gap-1 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 px-3.5 py-1.5 text-sm font-extrabold text-zinc-950 shadow disabled:opacity-50"
           >
             <Check className="h-4 w-4" />
             {saving ? "Đang lưu..." : "Lưu"}
@@ -102,9 +102,9 @@ export default function AnswerKeyManager({
         </div>
 
         {/* Tên đề & Mã đề */}
-        <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+        <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-white/10 bg-zinc-900/90 p-3.5 shadow-lg">
           <div className="col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-500">
+            <label className="mb-1 block text-xs font-semibold text-zinc-400">
               Tên bài kiểm tra
             </label>
             <input
@@ -113,12 +113,12 @@ export default function AnswerKeyManager({
               onChange={(e) =>
                 setEditing({ ...editing, name: e.target.value })
               }
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-blue-500"
+              className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm font-semibold text-white outline-none focus:border-orange-500"
               placeholder="Toán 12 - Giữa kỳ 1"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-500">
+            <label className="mb-1 block text-xs font-semibold text-zinc-400">
               Mã đề
             </label>
             <input
@@ -127,27 +127,27 @@ export default function AnswerKeyManager({
               onChange={(e) =>
                 setEditing({ ...editing, examCode: e.target.value })
               }
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-center text-sm font-bold text-slate-900 outline-none focus:border-blue-500"
+              className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-center text-sm font-bold text-white outline-none focus:border-orange-500"
               placeholder="111"
             />
           </div>
         </div>
 
         {/* Phần I */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+        <div className="rounded-2xl border border-white/10 bg-zinc-900/90 p-3.5 shadow-lg">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-white">
                 Phần I: Trắc nghiệm (18 câu)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-zinc-400">
                 0,25 điểm / câu • Tối đa 4,5 điểm
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowQuickImport(!showQuickImport)}
-              className="flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+              className="flex items-center gap-1 rounded-lg bg-orange-500/15 px-2.5 py-1 text-xs font-semibold text-orange-300 ring-1 ring-orange-500/30"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Dán nhanh
@@ -155,18 +155,18 @@ export default function AnswerKeyManager({
           </div>
 
           {showQuickImport && (
-            <div className="mb-3 flex gap-2 rounded-xl bg-indigo-50 p-2.5">
+            <div className="mb-3 flex gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 p-2.5">
               <input
                 type="text"
                 value={quickText}
                 onChange={(e) => setQuickText(e.target.value)}
                 placeholder="Dán 18 chữ ABCD... (VD: DCAAABBADACDBACBBB)"
-                className="flex-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-mono uppercase outline-none"
+                className="flex-1 rounded-lg border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs font-mono uppercase text-white outline-none focus:border-orange-500"
               />
               <button
                 type="button"
                 onClick={applyQuickPart1}
-                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white"
+                className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-extrabold text-zinc-950"
               >
                 Điền
               </button>
@@ -179,9 +179,9 @@ export default function AnswerKeyManager({
               return (
                 <div
                   key={idx}
-                  className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5"
+                  className="flex items-center justify-between rounded-xl border border-white/5 bg-zinc-950/60 px-3 py-1.5"
                 >
-                  <span className="w-14 shrink-0 whitespace-nowrap text-xs font-bold text-slate-600">
+                  <span className="w-14 shrink-0 whitespace-nowrap text-xs font-bold text-zinc-400">
                     Câu {idx + 1}
                   </span>
                   <div className="flex gap-1.5">
@@ -196,8 +196,8 @@ export default function AnswerKeyManager({
                         }}
                         className={`h-8 w-8 rounded-full text-xs font-bold transition ${
                           current === opt
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : "border border-slate-200 bg-white text-slate-700"
+                            ? "bg-orange-500 text-zinc-950 shadow-sm shadow-orange-500/30"
+                            : "border border-white/10 bg-zinc-800 text-zinc-300"
                         }`}
                       >
                         {opt}
@@ -211,12 +211,12 @@ export default function AnswerKeyManager({
         </div>
 
         {/* Phần II */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+        <div className="rounded-2xl border border-white/10 bg-zinc-900/90 p-3.5 shadow-lg">
           <div className="mb-3">
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-white">
               Phần II: Đúng / Sai (4 câu)
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-400">
               Đúng 1ý: 0,1 • 2ý: 0,25 • 3ý: 0,5 • 4ý: 1,0 điểm
             </p>
           </div>
@@ -224,9 +224,9 @@ export default function AnswerKeyManager({
             {Array.from({ length: PART2_COUNT }, (_, qIdx) => (
               <div
                 key={qIdx}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                className="rounded-xl border border-white/10 bg-zinc-950/60 p-3"
               >
-                <div className="mb-2 text-xs font-bold text-slate-800">
+                <div className="mb-2 text-xs font-bold text-zinc-200">
                   Câu {qIdx + 1}
                 </div>
                 <div className="space-y-1.5">
@@ -237,7 +237,7 @@ export default function AnswerKeyManager({
                         key={sub}
                         className="flex items-center justify-between"
                       >
-                        <span className="text-xs font-semibold text-slate-600">
+                        <span className="text-xs font-semibold text-zinc-400">
                           Ý {sub})
                         </span>
                         <div className="flex gap-1.5">
@@ -261,9 +261,9 @@ export default function AnswerKeyManager({
                               className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
                                 val === opt.code
                                   ? opt.code === "D"
-                                    ? "bg-emerald-600 text-white"
-                                    : "bg-rose-600 text-white"
-                                  : "border border-slate-200 bg-white text-slate-600"
+                                    ? "bg-emerald-500 text-zinc-950"
+                                    : "bg-rose-500 text-white"
+                                  : "border border-white/10 bg-zinc-800 text-zinc-300"
                               }`}
                             >
                               {opt.label}
@@ -280,19 +280,19 @@ export default function AnswerKeyManager({
         </div>
 
         {/* Phần III */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+        <div className="rounded-2xl border border-white/10 bg-zinc-900/90 p-3.5 shadow-lg">
           <div className="mb-3">
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-white">
               Phần III: Trả lời ngắn (6 câu)
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-400">
               0,25 điểm / câu • Chấp nhận dấu phẩy hoặc chấm (VD: -0,6)
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {Array.from({ length: PART3_COUNT }, (_, idx) => (
-              <div key={idx} className="rounded-xl bg-slate-50 p-2.5">
-                <label className="mb-1 block text-xs font-bold text-slate-600">
+              <div key={idx} className="rounded-xl border border-white/5 bg-zinc-950/60 p-2.5">
+                <label className="mb-1 block text-xs font-bold text-zinc-400">
                   Câu {idx + 1}
                 </label>
                 <input
@@ -304,7 +304,7 @@ export default function AnswerKeyManager({
                     setEditing({ ...editing, part3: next });
                   }}
                   placeholder="VD: 12,5"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-white/10 bg-zinc-900 px-2.5 py-1.5 text-sm font-bold text-white outline-none focus:border-orange-500"
                 />
               </div>
             ))}
@@ -318,15 +318,15 @@ export default function AnswerKeyManager({
     <div className="space-y-3 pb-24">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Kho Đáp Án</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-lg font-bold text-white">Kho Đáp Án</h2>
+          <p className="text-xs text-zinc-400">
             Chọn hoặc tạo mới bộ đáp án để chấm bài
           </p>
         </div>
         <button
           type="button"
           onClick={handleStartNew}
-          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
+          className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-3.5 py-2 text-xs font-extrabold text-zinc-950 shadow-sm shadow-orange-500/20"
         >
           <Plus className="h-4 w-4" />
           Tạo đề mới
@@ -345,28 +345,28 @@ export default function AnswerKeyManager({
               onClick={() => onSelectActiveKey(k.id)}
               className={`cursor-pointer rounded-2xl border p-3.5 transition ${
                 isActive
-                  ? "border-blue-600 bg-blue-50/50 shadow-xs"
-                  : "border-slate-200 bg-white hover:border-slate-300"
+                  ? "border-orange-500/60 bg-orange-500/10 shadow-sm shadow-orange-500/10"
+                  : "border-white/10 bg-zinc-900/90 hover:border-white/20"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-sm font-bold text-white">
                       {k.name}
                     </span>
                     {k.examCode && (
-                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">
+                      <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[11px] font-bold text-zinc-300">
                         Mã {k.examCode}
                       </span>
                     )}
                     {isActive && (
-                      <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-extrabold text-zinc-950">
                         Đang chọn
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-zinc-400">
                     Phần I: {p1Filled}/18 • Phần II: 4 câu • Phần III:{" "}
                     {p3Filled}/6
                   </p>
@@ -379,7 +379,7 @@ export default function AnswerKeyManager({
                   <button
                     type="button"
                     onClick={() => handleEdit(k)}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-orange-400"
                     title="Sửa đáp án"
                   >
                     <Edit3 className="h-4 w-4" />
@@ -388,7 +388,7 @@ export default function AnswerKeyManager({
                     <button
                       type="button"
                       onClick={() => onDeleteKey(k.id)}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-lg p-2 text-zinc-500 hover:bg-rose-500/15 hover:text-rose-400"
                       title="Xóa"
                     >
                       <Trash2 className="h-4 w-4" />

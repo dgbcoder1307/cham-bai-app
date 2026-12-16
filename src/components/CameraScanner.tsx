@@ -502,9 +502,9 @@ export default function CameraScanner({
   // --- Màn hình xem / sửa chi tiết 1 bài (Single mode hoặc mở từ Batch queue) ---
   if (capturedImage) {
     return (
-      <div className="space-y-3 pb-28">
+      <div className="animate-tab-enter space-y-3 pb-28">
         {grade && extraction && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <div className="rounded-2xl border border-white/10 bg-zinc-900/90 p-3.5 shadow-lg">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
@@ -517,12 +517,12 @@ export default function CameraScanner({
                         studentName: e.target.value,
                       })
                     }
-                    className="w-full truncate rounded-lg border border-transparent bg-slate-50 px-2 py-1 text-base font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                    className="w-full truncate rounded-lg border border-transparent bg-zinc-800/80 px-2.5 py-1 text-base font-bold text-white focus:border-orange-500 focus:bg-zinc-800 focus:outline-none"
                     aria-label="Tên học sinh"
                   />
-                  <Edit2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <Edit2 className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                 </div>
-                <p className="mt-0.5 px-2 text-xs text-slate-500">
+                <p className="mt-1 px-2 text-xs text-zinc-400">
                   Lớp {session.className} • Mã đề{" "}
                   {extraction.examCode || answerKey.examCode || "--"}
                   {lastElapsedMs
@@ -530,32 +530,32 @@ export default function CameraScanner({
                     : ""}
                 </p>
               </div>
-              <div className="shrink-0 rounded-2xl bg-red-50 px-3.5 py-2 text-center ring-1 ring-red-200">
-                <div className="text-2xl font-black leading-none text-red-600">
+              <div className="shrink-0 rounded-2xl bg-orange-500/15 px-3.5 py-2 text-center ring-1 ring-orange-500/40">
+                <div className="text-2xl font-black leading-none text-orange-400">
                   {formatScoreVN(grade.totalScore)}
                 </div>
-                <div className="mt-0.5 text-[10px] font-bold text-red-500">
+                <div className="mt-0.5 text-[10px] font-bold text-orange-300/80">
                   ĐIỂM / 10
                 </div>
               </div>
             </div>
 
             <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-xl bg-slate-50 p-2">
-                <div className="text-[11px] text-slate-500">Phần I (4,5)</div>
-                <div className="font-bold text-slate-900">
+              <div className="rounded-xl border border-white/5 bg-zinc-950/60 p-2">
+                <div className="text-[11px] text-zinc-400">Phần I (4,5)</div>
+                <div className="font-bold text-zinc-100">
                   {formatScoreVN(grade.part1Score)} đ
                 </div>
               </div>
-              <div className="rounded-xl bg-slate-50 p-2">
-                <div className="text-[11px] text-slate-500">Phần II (4,0)</div>
-                <div className="font-bold text-slate-900">
+              <div className="rounded-xl border border-white/5 bg-zinc-950/60 p-2">
+                <div className="text-[11px] text-zinc-400">Phần II (4,0)</div>
+                <div className="font-bold text-zinc-100">
                   {formatScoreVN(grade.part2Score)} đ
                 </div>
               </div>
-              <div className="rounded-xl bg-slate-50 p-2">
-                <div className="text-[11px] text-slate-500">Phần III (1,5)</div>
-                <div className="font-bold text-slate-900">
+              <div className="rounded-xl border border-white/5 bg-zinc-950/60 p-2">
+                <div className="text-[11px] text-zinc-400">Phần III (1,5)</div>
+                <div className="font-bold text-zinc-100">
                   {formatScoreVN(grade.part3Score)} đ
                 </div>
               </div>
@@ -564,23 +564,23 @@ export default function CameraScanner({
         )}
 
         {analyzing && (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/70 p-8 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-orange-500/30 bg-orange-500/10 p-8 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-orange-400" />
             <div>
-              <p className="text-sm font-bold text-slate-900">
+              <p className="text-sm font-bold text-white">
                 Đang đọc phiếu & chấm điểm...
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Thường mất ~3–4 giây. Mẹo: Bật chế độ &ldquo;Liên tiếp&rdquo; để không phải chờ!
+              <p className="mt-1 text-xs text-zinc-400">
+                Thường mất ~1 giây. Mẹo: Bật chế độ &ldquo;Liên tiếp&rdquo; để chụp không cần chờ!
               </p>
             </div>
           </div>
         )}
 
         {errorMsg && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
               <div className="space-y-2">
                 <p className="font-semibold">{errorMsg}</p>
                 <div className="flex flex-wrap gap-2">
@@ -588,9 +588,9 @@ export default function CameraScanner({
                     <button
                       type="button"
                       onClick={onOpenSettings}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-800 px-3 py-1.5 text-xs font-bold text-white ring-1 ring-white/15"
                     >
-                      <Settings className="h-3.5 w-3.5" />
+                      <Settings className="h-3.5 w-3.5 text-orange-400" />
                       Mở Cài đặt nhập API Key
                     </button>
                   )}
@@ -630,17 +630,17 @@ export default function CameraScanner({
         )}
 
         {grade && extraction && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <div className="rounded-2xl border border-white/10 bg-zinc-900/90 p-3.5 shadow-lg">
             <button
               type="button"
               onClick={() => setShowDetails(!showDetails)}
-              className="flex w-full items-center justify-between text-sm font-bold text-slate-800"
+              className="flex w-full items-center justify-between text-sm font-bold text-zinc-100"
             >
               <span>
                 Chi tiết & Sửa nhanh câu đọc nhầm (
                 {grade.part1.filter((q) => !q.isCorrect).length} câu sai P.I)
               </span>
-              <span className="text-xs font-semibold text-blue-600">
+              <span className="text-xs font-semibold text-orange-400">
                 {showDetails ? "Thu gọn" : "Mở xem / Sửa"}
               </span>
             </button>
@@ -655,10 +655,10 @@ export default function CameraScanner({
                       onClick={() =>
                         setEditingSection(editingSection === p ? null : p)
                       }
-                      className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${
+                      className={`flex-1 rounded-xl py-1.5 text-xs font-bold transition ${
                         editingSection === p || editingSection === null
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-600"
+                          ? "bg-orange-500 text-zinc-950"
+                          : "bg-zinc-800 text-zinc-400"
                       }`}
                     >
                       Phần {p === 1 ? "I" : p === 2 ? "II" : "III"}
@@ -668,7 +668,7 @@ export default function CameraScanner({
 
                 {(editingSection === null || editingSection === 1) && (
                   <div>
-                    <h4 className="mb-2 text-xs font-bold uppercase text-slate-500">
+                    <h4 className="mb-2 text-xs font-bold uppercase text-zinc-400">
                       Phần I (Chạm vào A/B/C/D để sửa bài làm)
                     </h4>
                     <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -677,18 +677,18 @@ export default function CameraScanner({
                           key={item.question}
                           className={`rounded-xl border p-2 text-xs ${
                             item.isCorrect
-                              ? "border-emerald-200 bg-emerald-50/50"
-                              : "border-red-300 bg-red-50"
+                              ? "border-emerald-500/25 bg-emerald-500/10"
+                              : "border-red-500/35 bg-red-500/10"
                           }`}
                         >
                           <div className="mb-1 flex items-center justify-between">
-                            <span className="font-bold text-slate-800">
+                            <span className="font-bold text-zinc-100">
                               C{item.question}
                             </span>
                             {item.isCorrect ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                             ) : (
-                              <span className="font-bold text-red-600">
+                              <span className="font-bold text-red-400">
                                 {item.student &&
                                 (item.student === "MULTI" ||
                                   item.student.includes(","))
@@ -717,12 +717,12 @@ export default function CameraScanner({
                                       part1: nextP1,
                                     });
                                   }}
-                                  className={`h-7 flex-1 rounded font-bold ${
+                                  className={`h-7 flex-1 rounded font-bold transition ${
                                     item.student === opt
                                       ? item.isCorrect
-                                        ? "bg-emerald-600 text-white"
-                                        : "bg-red-600 text-white"
-                                      : "bg-white text-slate-600 ring-1 ring-slate-200"
+                                        ? "bg-emerald-500 text-zinc-950"
+                                        : "bg-red-500 text-white"
+                                      : "bg-zinc-800 text-zinc-300 ring-1 ring-white/10"
                                   }`}
                                 >
                                   {opt}
@@ -738,7 +738,7 @@ export default function CameraScanner({
 
                 {(editingSection === null || editingSection === 2) && (
                   <div>
-                    <h4 className="mb-2 text-xs font-bold uppercase text-slate-500">
+                    <h4 className="mb-2 text-xs font-bold uppercase text-zinc-400">
                       Phần II - Đúng / Sai
                     </h4>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -747,13 +747,13 @@ export default function CameraScanner({
                           key={q.question}
                           className={`rounded-xl border p-2.5 text-xs ${
                             q.correctCount === 4
-                              ? "border-emerald-200 bg-emerald-50/40"
-                              : "border-red-300 bg-red-50/60"
+                              ? "border-emerald-500/25 bg-emerald-500/10"
+                              : "border-red-500/35 bg-red-500/10"
                           }`}
                         >
-                          <div className="mb-1.5 flex items-center justify-between font-bold">
+                          <div className="mb-1.5 flex items-center justify-between font-bold text-zinc-100">
                             <span>Câu {q.question}</span>
-                            <span className="text-red-600">
+                            <span className="text-orange-400">
                               +{formatScoreVN(q.score)} đ ({q.correctCount}/4 ý)
                             </span>
                           </div>
@@ -761,13 +761,13 @@ export default function CameraScanner({
                             {q.items.map((sub) => (
                               <div
                                 key={sub.sub}
-                                className="flex items-center justify-between rounded-lg bg-white/80 px-2 py-1"
+                                className="flex items-center justify-between rounded-lg bg-zinc-950/60 px-2 py-1"
                               >
                                 <span
                                   className={`font-semibold ${
                                     sub.isCorrect
-                                      ? "text-emerald-700"
-                                      : "text-red-600"
+                                      ? "text-emerald-400"
+                                      : "text-red-400"
                                   }`}
                                 >
                                   {sub.sub}){" "}
@@ -796,9 +796,9 @@ export default function CameraScanner({
                                       className={`rounded px-2.5 py-1 font-bold ${
                                         sub.student === opt
                                           ? sub.isCorrect
-                                            ? "bg-emerald-600 text-white"
-                                            : "bg-red-600 text-white"
-                                          : "bg-slate-100 text-slate-600"
+                                            ? "bg-emerald-500 text-zinc-950"
+                                            : "bg-red-500 text-white"
+                                          : "bg-zinc-800 text-zinc-300"
                                       }`}
                                     >
                                       {opt === "D" ? "Đ" : "S"}
@@ -816,7 +816,7 @@ export default function CameraScanner({
 
                 {(editingSection === null || editingSection === 3) && (
                   <div>
-                    <h4 className="mb-2 text-xs font-bold uppercase text-slate-500">
+                    <h4 className="mb-2 text-xs font-bold uppercase text-zinc-400">
                       Phần III - Trả lời ngắn
                     </h4>
                     <div className="grid grid-cols-2 gap-2">
@@ -825,16 +825,16 @@ export default function CameraScanner({
                           key={q.question}
                           className={`rounded-xl border p-2 text-xs ${
                             q.isCorrect
-                              ? "border-emerald-200 bg-emerald-50/40"
-                              : "border-red-300 bg-red-50"
+                              ? "border-emerald-500/25 bg-emerald-500/10"
+                              : "border-red-500/35 bg-red-500/10"
                           }`}
                         >
-                          <div className="mb-1 flex items-center justify-between">
+                          <div className="mb-1 flex items-center justify-between text-zinc-100">
                             <span className="font-bold">Câu {q.question}</span>
                             {q.isCorrect ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                             ) : (
-                              <span className="flex items-center gap-0.5 font-bold text-red-600">
+                              <span className="flex items-center gap-0.5 font-bold text-red-400">
                                 <XCircle className="h-3 w-3" /> {q.correct}
                               </span>
                             )}
@@ -854,7 +854,7 @@ export default function CameraScanner({
                               });
                             }}
                             placeholder="Trống"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-base font-mono font-bold text-slate-900 outline-none focus:border-blue-500"
+                            className="w-full rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-base font-mono font-bold text-white outline-none focus:border-orange-500"
                           />
                         </div>
                       ))}
@@ -870,7 +870,7 @@ export default function CameraScanner({
           <button
             type="button"
             onClick={handleReset}
-            className="flex items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-bold text-slate-700 shadow-lg active:scale-[0.98]"
+            className="flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-zinc-900 px-4 py-3.5 text-sm font-bold text-zinc-200 shadow-lg active:scale-[0.98]"
           >
             <RotateCcw className="h-4 w-4" />
             Chụp lại
@@ -880,7 +880,7 @@ export default function CameraScanner({
             type="button"
             disabled={!grade || saving}
             onClick={handleSaveAndNext}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/30 active:scale-[0.98] disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 py-3.5 text-sm font-extrabold text-zinc-950 shadow-lg shadow-orange-500/25 active:scale-[0.98] disabled:opacity-50"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -929,62 +929,66 @@ export default function CameraScanner({
         className="sr-only"
       />
 
-      {/* Thông tin buổi chấm hiện tại */}
-      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
-        <div className="min-w-0">
+      {/* Thông tin buổi chấm hiện tại - tối giản 1 dòng */}
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-zinc-900/80 px-3.5 py-2.5">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-extrabold text-blue-700">
+            <span className="rounded-lg bg-orange-500/15 px-2 py-0.5 text-xs font-extrabold text-orange-400 ring-1 ring-orange-500/30">
               Lớp {session.className}
             </span>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-[11px] font-medium text-zinc-400">
               {session.date}
             </span>
           </div>
-          <p className="mt-1 truncate text-xs font-semibold text-slate-700">
-            Đáp án: {answerKey.name}{" "}
-            {answerKey.examCode ? `(Mã ${answerKey.examCode})` : ""}
+          <p className="mt-1 truncate text-[11px] font-medium text-zinc-400">
+            Đáp án: <span className="text-zinc-200">{answerKey.name}</span>
+            {answerKey.examCode ? ` • Mã ${answerKey.examCode}` : ""}
           </p>
         </div>
         <button
           type="button"
           onClick={onChangeSession}
-          className="shrink-0 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
+          className="shrink-0 rounded-xl border border-white/10 bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 transition hover:border-orange-500/40 hover:text-orange-300 active:scale-95"
         >
-          Đổi lớp/ngày
+          Đổi
         </button>
       </div>
 
-      {/* Bộ chuyển chế độ: Liên tiếp (Chấm ngầm 0s chờ) vs Từng tờ */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1">
+      {/* Bộ chuyển chế độ trượt mượt mà */}
+      <div className="relative grid grid-cols-2 rounded-2xl border border-white/10 bg-zinc-900/90 p-1">
+        <div
+          aria-hidden="true"
+          style={{
+            transform: `translateX(${scanMode === "batch" ? "0%" : "100%"})`,
+            transition: "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+          className="pointer-events-none absolute left-1 top-1 h-[calc(100%-8px)] w-[calc(50%-4px)] rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 shadow-md shadow-orange-500/20"
+        />
         <button
           type="button"
           onClick={() => setScanMode("batch")}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
-            scanMode === "batch"
-              ? "bg-white text-blue-600 shadow-xs"
-              : "text-slate-600"
+          className={`relative z-10 flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors ${
+            scanMode === "batch" ? "text-zinc-950" : "text-zinc-400"
           }`}
         >
           <Zap className="h-3.5 w-3.5" />
-          Liên tiếp (Chấm ngầm)
+          Liên tiếp
         </button>
         <button
           type="button"
           onClick={() => setScanMode("single")}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
-            scanMode === "single"
-              ? "bg-white text-blue-600 shadow-xs"
-              : "text-slate-600"
+          className={`relative z-10 flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors ${
+            scanMode === "single" ? "text-zinc-950" : "text-zinc-400"
           }`}
         >
           <Layers className="h-3.5 w-3.5" />
-          Từng tờ (Xem ngay)
+          Từng tờ
         </button>
       </div>
 
-      {/* Khung Camera: Live khi có HTTPS/localhost, hoặc giao diện mở Camera gốc trên HTTP */}
+      {/* Khung Camera tối giản hiện đại */}
       {cameraMode === "live" ? (
-        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl bg-slate-950 shadow-xl">
+        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl shadow-black/70">
           <video
             ref={videoRef}
             playsInline
@@ -993,14 +997,14 @@ export default function CameraScanner({
             className="h-full w-full object-cover"
           />
 
-          {/* Huy hiệu trạng thái chấm ngầm ngay trên khung ngắm */}
+          {/* Huy hiệu trạng thái chấm ngầm */}
           {scanMode === "batch" && (pendingCount > 0 || doneCount > 0) && (
-            <div className="pointer-events-none absolute left-3 right-3 top-3 flex items-center justify-between rounded-xl bg-black/70 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
+            <div className="pointer-events-none absolute left-3 right-3 top-3 flex items-center justify-between rounded-full border border-white/10 bg-zinc-950/75 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-md">
               <span className="flex items-center gap-1.5">
                 {pendingCount > 0 ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
-                    Đang chấm ngầm: {pendingCount}
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-400" />
+                    Đang chấm: {pendingCount}
                   </>
                 ) : (
                   <>
@@ -1009,51 +1013,51 @@ export default function CameraScanner({
                   </>
                 )}
               </span>
-              <span className="text-emerald-400">Đã lưu: {doneCount} bài</span>
+              <span className="text-orange-400">Đã lưu: {doneCount}</span>
             </div>
           )}
 
           {!videoReady && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/80 text-white">
-              <Loader2 className="h-7 w-7 animate-spin text-blue-400" />
-              <span className="text-xs font-medium text-slate-300">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-950/90 text-white">
+              <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
+              <span className="text-xs font-medium text-zinc-400">
                 Đang khởi động camera...
               </span>
             </div>
           )}
 
           {videoReady && (
-            <div className="pointer-events-none absolute inset-4 rounded-2xl border-2 border-dashed border-white/50">
-              <div className="absolute -left-0.5 -top-0.5 h-6 w-6 rounded-tl-xl border-l-4 border-t-4 border-emerald-400" />
-              <div className="absolute -right-0.5 -top-0.5 h-6 w-6 rounded-tr-xl border-r-4 border-t-4 border-emerald-400" />
-              <div className="absolute -bottom-0.5 -left-0.5 h-6 w-6 rounded-bl-xl border-b-4 border-l-4 border-emerald-400" />
-              <div className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-br-xl border-b-4 border-r-4 border-emerald-400" />
+            <div className="pointer-events-none absolute inset-4 rounded-2xl border border-white/20">
+              <div className="absolute -left-0.5 -top-0.5 h-6 w-6 rounded-tl-xl border-l-[3px] border-t-[3px] border-orange-500" />
+              <div className="absolute -right-0.5 -top-0.5 h-6 w-6 rounded-tr-xl border-r-[3px] border-t-[3px] border-orange-500" />
+              <div className="absolute -bottom-0.5 -left-0.5 h-6 w-6 rounded-bl-xl border-b-[3px] border-l-[3px] border-orange-500" />
+              <div className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-br-xl border-b-[3px] border-r-[3px] border-orange-500" />
               <div className="absolute bottom-3 left-0 right-0 text-center">
-                <span className="rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
+                <span className="rounded-full border border-white/10 bg-zinc-950/70 px-3 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md">
                   {scanMode === "batch"
-                    ? "Bấm chụp liên tiếp — Không cần chờ!"
-                    : "Căn thẳng 4 góc đen của phiếu vào khung"}
+                    ? "Chạm nút cam để chụp liên tiếp"
+                    : "Căn 4 góc đen vào khung"}
                 </span>
               </div>
             </div>
           )}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white px-5 py-8 text-center shadow-xs">
-          <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+        <div className="flex flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/90 px-5 py-8 text-center shadow-xl">
+          <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
             <Smartphone className="h-8 w-8" />
           </div>
-          <h3 className="text-base font-extrabold text-slate-900">
+          <h3 className="text-base font-extrabold text-white">
             Chụp bằng Camera Điện Thoại
           </h3>
-          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500">
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-zinc-400">
             {cameraStatusText ||
               "Mở thẳng camera gốc của điện thoại để chụp ảnh rõ nét nhất và tự động lấy nét phiếu trả lời."}
           </p>
 
           <label
             htmlFor={nativeCamInputId}
-            className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-blue-600 py-4 text-base font-extrabold text-white shadow-lg shadow-blue-600/30 active:scale-[0.98]"
+            className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 py-4 text-base font-extrabold text-zinc-950 shadow-lg shadow-orange-500/25 transition active:scale-[0.98]"
           >
             <Camera className="h-6 w-6" />
             MỞ CAMERA CHỤP BÀI
@@ -1061,18 +1065,18 @@ export default function CameraScanner({
 
           <label
             htmlFor={scanMode === "batch" ? batchGalleryInputId : galleryInputId}
-            className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 py-3 text-sm font-bold text-slate-700 active:scale-[0.98]"
+            className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/10 bg-zinc-800/80 py-3 text-sm font-bold text-zinc-200 transition active:scale-[0.98]"
           >
-            <Upload className="h-4 w-4 text-blue-600" />
+            <Upload className="h-4 w-4 text-orange-400" />
             {scanMode === "batch"
-              ? "Chọn nhiều ảnh từ Thư viện (Chấm hàng loạt)"
+              ? "Chọn nhiều ảnh từ Thư viện"
               : "Chọn ảnh từ Thư viện"}
           </label>
 
           <button
             type="button"
             onClick={startLiveCamera}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
           >
             <Video className="h-3.5 w-3.5" />
             Thử bật khung ngắm trực tiếp
@@ -1080,15 +1084,15 @@ export default function CameraScanner({
         </div>
       )}
 
-      {/* Thanh nút bấm nhanh bên dưới ở chế độ camera live */}
+      {/* Thanh chụp tối giản kiểu Pro Scanner */}
       {cameraMode === "live" && (
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-zinc-900/90 px-4 py-3 shadow-lg">
           <label
             htmlFor={scanMode === "batch" ? batchGalleryInputId : galleryInputId}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-slate-700 shadow-xs active:scale-95"
+            className="flex min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-white/10 bg-zinc-800/80 px-3 py-2.5 text-zinc-200 transition hover:border-orange-500/40 active:scale-95"
           >
-            <Upload className="h-5 w-5 text-blue-600" />
-            <span className="mt-1 text-[11px] font-bold">
+            <Upload className="h-5 w-5 text-orange-400" />
+            <span className="mt-1 text-[10px] font-bold">
               {scanMode === "batch" ? "Nhiều ảnh" : "Thư viện"}
             </span>
           </label>
@@ -1097,28 +1101,28 @@ export default function CameraScanner({
             type="button"
             disabled={!videoReady}
             onClick={handleCaptureFromVideo}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-blue-600 py-4 text-base font-extrabold text-white shadow-lg shadow-blue-600/30 transition active:scale-[0.97] disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 py-4 text-sm font-black tracking-wide text-zinc-950 shadow-lg shadow-orange-500/30 ring-2 ring-orange-500/40 ring-offset-2 ring-offset-zinc-900 transition active:scale-[0.96] disabled:opacity-40"
           >
-            <Camera className="h-6 w-6" />
-            {scanMode === "batch" ? "CHỤP & TỜ TIẾP" : "CHỤP CHẤM NGAY"}
+            <Camera className="h-5 w-5" />
+            {scanMode === "batch" ? "CHỤP TIẾP" : "CHỤP CHẤM"}
           </button>
 
           <label
             htmlFor={nativeCamInputId}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-slate-700 shadow-xs active:scale-95"
+            className="flex min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-white/10 bg-zinc-800/80 px-3 py-2.5 text-zinc-200 transition hover:border-orange-500/40 active:scale-95"
             title="Mở ứng dụng Camera gốc (chụp nét hơn)"
           >
-            <Smartphone className="h-5 w-5 text-emerald-600" />
-            <span className="mt-1 text-[11px] font-bold">Cam gốc</span>
+            <Smartphone className="h-5 w-5 text-zinc-300" />
+            <span className="mt-1 text-[10px] font-bold">Cam gốc</span>
           </label>
         </div>
       )}
 
       {/* Danh sách hàng đợi các bài vừa chụp liên tiếp */}
       {batchQueue.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+        <div className="rounded-2xl border border-white/10 bg-zinc-900/90 p-3.5 shadow-lg">
           <div className="mb-2.5 flex items-center justify-between">
-            <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
+            <h3 className="text-xs font-extrabold uppercase tracking-wide text-zinc-300">
               Hàng đợi chấm nhanh ({doneCount}/{batchQueue.length} xong)
             </h3>
             {pendingCount === 0 && (
@@ -1128,7 +1132,7 @@ export default function CameraScanner({
                   queueRef.current = [];
                   setBatchQueue([]);
                 }}
-                className="text-xs font-semibold text-slate-400 hover:text-slate-600"
+                className="text-xs font-semibold text-zinc-400 hover:text-zinc-200"
               >
                 Xóa danh sách
               </button>
@@ -1148,30 +1152,30 @@ export default function CameraScanner({
                     setEditingPaperId(item.paper.id);
                   }
                 }}
-                className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 text-xs ${
+                className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 text-xs transition ${
                   item.status === "done"
-                    ? "cursor-pointer border-emerald-200 bg-emerald-50/40"
+                    ? "cursor-pointer border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15"
                     : item.status === "error"
-                    ? "border-rose-200 bg-rose-50"
-                    : "border-slate-200 bg-slate-50"
+                    ? "border-rose-500/30 bg-rose-500/10"
+                    : "border-white/10 bg-zinc-950/60"
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   {item.status === "done" && item.paper ? (
                     <>
-                      <div className="truncate font-bold text-slate-900">
+                      <div className="truncate font-bold text-white">
                         {item.paper.studentName}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-700">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-400">
                         <CheckCircle2 className="h-3 w-3" />
                         Đã lưu kho 7 ngày
                         {item.paper.sheetSyncStatus === "synced" && (
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                             Đã lên Sheet
                           </span>
                         )}
                         {item.paper.sheetSyncStatus === "unmatched" && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                          <span className="rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">
                             Ghi Log Sheet
                           </span>
                         )}
@@ -1182,19 +1186,19 @@ export default function CameraScanner({
                     </>
                   ) : item.status === "error" ? (
                     <>
-                      <div className="font-bold text-rose-700">
+                      <div className="font-bold text-rose-300">
                         Bài #{batchQueue.length - idx} lỗi
                       </div>
-                      <div className="truncate text-[11px] text-rose-600">
+                      <div className="truncate text-[11px] text-rose-400">
                         {item.errorMsg}
                       </div>
                     </>
                   ) : (
-                    <div className="flex items-center gap-2 font-semibold text-slate-700">
+                    <div className="flex items-center gap-2 font-semibold text-zinc-300">
                       {item.status === "processing" ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                        <Loader2 className="h-4 w-4 animate-spin text-orange-400" />
                       ) : (
-                        <Clock className="h-4 w-4 text-slate-400" />
+                        <Clock className="h-4 w-4 text-zinc-500" />
                       )}
                       <span>
                         {item.status === "processing"
@@ -1207,10 +1211,10 @@ export default function CameraScanner({
 
                 {item.status === "done" && item.paper && (
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-lg bg-red-50 px-2.5 py-1 text-sm font-black text-red-600 ring-1 ring-red-200">
+                    <span className="rounded-lg bg-orange-500/15 px-2.5 py-1 text-sm font-black text-orange-400 ring-1 ring-orange-500/35">
                       {formatScoreVN(item.paper.grade.totalScore)}
                     </span>
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                    <ChevronRight className="h-4 w-4 text-zinc-500" />
                   </div>
                 )}
 
