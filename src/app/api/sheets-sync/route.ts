@@ -37,11 +37,33 @@ export async function GET(req: NextRequest) {
       const json = JSON.parse(text);
       return NextResponse.json(json, { status: res.ok ? 200 : 502 });
     } catch {
+      const lower = text.toLowerCase();
+      let detail =
+        "URL trả về không phải JSON hợp lệ (hãy kiểm tra lại URL Web App kết thúc bằng /exec).";
+      if (res.status === 404) {
+        detail =
+          "URL không tồn tại (404). Hãy bấm nút Copy ngay dưới mục 'Web app -> URL' (kết thúc bằng /exec), không copy Deployment ID.";
+      } else if (
+        lower.includes("servicelogin") ||
+        lower.includes("accounts.google.com") ||
+        lower.includes("sign in")
+      ) {
+        detail =
+          "Web App đang yêu cầu đăng nhập Google. Hãy vào Triển khai -> Quản lý các bản triển khai -> Chỉnh sửa -> chọn 'Ai cũng có quyền truy cập: Bất kỳ ai (Anyone)'.";
+      } else if (
+        lower.includes("permission") ||
+        lower.includes("access") ||
+        lower.includes("exception")
+      ) {
+        const msgMatch = text.match(/Exception:[^<\n]+/i);
+        detail = msgMatch
+          ? `Lỗi quyền trong Apps Script: ${msgMatch[0]}. Hãy đảm bảo tài khoản Google tạo Apps Script có quyền Chỉnh sửa (Editor) trên file Sheet Checker.`
+          : "Tài khoản tạo Apps Script chưa có quyền Chỉnh sửa (Editor) trên file Sheet Checker, hoặc chưa bấm Cấp quyền khi Triển khai.";
+      }
       return NextResponse.json(
         {
           ok: false,
-          error:
-            "URL trả về không phải JSON hợp lệ (hãy kiểm tra lại quyền truy cập Web App là 'Bất kỳ ai').",
+          error: detail,
         },
         { status: 502 }
       );
