@@ -39,6 +39,16 @@ function levenshtein_(a, b) {
   return dp[m][n];
 }
 
+var FALLBACK_SPREADSHEET_ID = "1xT0UpVQD4TUA2ZCUsdSNHRY-_KWFffIASxQMoM5Y6bU";
+
+function getSpreadsheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    ss = SpreadsheetApp.openById(FALLBACK_SPREADSHEET_ID);
+  }
+  return ss;
+}
+
 function getMainSheet_(ss) {
   var sheets = ss.getSheets();
   var skip = { "B-Checker Log": true, "B-Checker Sync": true };
@@ -178,7 +188,7 @@ function findStudentMatch_(students, inputName, className) {
 function doGet(e) {
   try {
     var action = (e && e.parameter && e.parameter.action) || "structure";
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = getSpreadsheet_();
 
     if (action === "loadSync") {
       var syncSheet = getOrCreateSyncSheet_(ss);
@@ -224,7 +234,7 @@ function doGet(e) {
 function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents || "{}");
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = getSpreadsheet_();
 
     // Lưu / xóa dữ liệu đồng bộ giữa PC và điện thoại
     if (body.action === "upsertSync" || body.action === "deleteSync") {
